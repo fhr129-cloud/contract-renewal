@@ -424,6 +424,39 @@ tbody tr:hover td{background:#fafaf8;cursor:pointer;}
 .today-schedule {
   margin-bottom: 16px;
 }
+
+/* 대시보드: 숫자 한 상자 5칸 + 섹션 (휴대폰은 접기/펼치기) */
+.kpi-box{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border:.5px solid #e8e8e4;border-radius:12px;overflow:hidden;margin-bottom:12px;}
+.kpi-cell{padding:14px 4px 12px;text-align:center;cursor:pointer;border-left:.5px solid #eee;min-width:0;touch-action:manipulation;transition:background .12s;}
+.kpi-cell:first-child{border-left:none;}
+.kpi-cell:hover,.kpi-cell.active-card{background:#F3F7FC;}
+.kpi-num{font-size:24px;font-weight:700;line-height:1.15;}
+.kpi-lbl{font-size:11px;color:#888;margin-top:4px;white-space:nowrap;}
+.dash-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;align-items:start;margin-bottom:16px;}
+.dash-col{min-width:0;}
+.dash-col>.card{margin-bottom:12px;}
+.dash-col>.card:last-child{margin-bottom:0;}
+.dsec-r{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.dsec-v{display:none;font-size:13px;color:#aaa;transition:transform .2s;}
+.count-badge.cb-blue{background:#E6F1FB;color:#185FA5;}
+.count-badge.cb-amber{background:#FAEEDA;color:#854F0B;}
+@media(max-width:700px){
+  .dash-grid{grid-template-columns:1fr;gap:10px;}
+  .dash-col>.card{margin-bottom:10px;}
+  .dash-col>.card:last-child{margin-bottom:0;}
+  .dsec .card-header{cursor:pointer;padding:15px 14px;user-select:none;-webkit-user-select:none;}
+  .dsec .card-title{font-size:14px;font-weight:600;}
+  .dsec-v{display:inline-block;}
+  .dsec:not(.open) .card-header{border-bottom:none;}
+  .dsec:not(.open) .card-body{display:none;}
+  .dsec.open{border-color:#B5D4F4;}
+  .dsec.open .dsec-v{transform:rotate(180deg);}
+  .count-badge{font-size:12px;font-weight:600;padding:2px 9px;}
+}
+@media(max-width:400px){
+  .kpi-num{font-size:20px;}
+  .kpi-lbl{font-size:10px;}
+}
   @media(max-width:600px){
   #dash-today-schedule-wrap{grid-template-columns:1fr !important;}
 }
@@ -665,37 +698,33 @@ body{overflow-x:clip;}
   <!-- 대시보드 -->
   <div id="page-dashboard" class="page-body" style="display:none;">
     <div id="dash-today" style="font-size:13px;color:#888;margin-bottom:14px;"></div>
-    <div class="stat-grid" style="margin-bottom:16px;">
-      <div class="stat-card" id="card-total" onclick="window.toggleDashCard(this,'all')"></div>
-      <div class="stat-card" id="card-urgent" onclick="window.toggleDashCard(this,'urgent')"></div>
-      <div class="stat-card" id="card-near" onclick="window.toggleDashCard(this,'near')"></div>
-      <div class="stat-card" id="card-auto" onclick="window.toggleDashCard(this,'auto')"></div>
-      <div class="stat-card" id="card-ok" onclick="window.toggleDashCard(this,'ok')"></div>
+    <div class="kpi-box">
+      <div class="kpi-cell" id="card-total" onclick="window.toggleDashCard(this,'all')"></div>
+      <div class="kpi-cell" id="card-urgent" onclick="window.toggleDashCard(this,'urgent')"></div>
+      <div class="kpi-cell" id="card-near" onclick="window.toggleDashCard(this,'near')"></div>
+      <div class="kpi-cell" id="card-auto" onclick="window.toggleDashCard(this,'auto')"></div>
+      <div class="kpi-cell" id="card-ok" onclick="window.toggleDashCard(this,'ok')"></div>
     </div>
-    
-    <div class="dash-two-col" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
-      <div class="today-schedule" style="margin-bottom:0;align-self:start;">
-        <div class="today-schedule-title"><i class="ti ti-clock" style="color:#555;"></i> 오늘 팀 일정</div>
-        <div id="dash-today-schedule"></div>
+    <div class="dash-grid">
+      <div class="dash-col">
+      <div class="card dsec" id="sec-upd">
+        <div class="card-header" onclick="window.toggleDashSec('sec-upd')"><span class="card-title"><i class="ti ti-bell" style="color:#185FA5;"></i> 최근 계약 업데이트</span><span class="dsec-r"><span id="dash-upd-count" class="count-badge"></span><i class="ti ti-chevron-down dsec-v"></i></span></div>
+        <div class="card-body" style="padding:0 16px;" id="recent-update-list"></div>
       </div>
-      <div class="card" style="margin-bottom:0;align-self:start;">
-        <div class="card-header">
-          <span class="card-title"><i class="ti ti-bell" style="color:#185FA5;"></i> 최근 계약 업데이트</span>
-          <span style="font-size:11px;color:#aaa;">최근 90일</span>
-        </div>
-        <div class="card-body" style="padding:0 16px;" id="dash-recent-updates">
-          <div id="recent-update-list"></div>
-        </div>
       </div>
-    </div>
-    <div class="dash-expire-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
-      <div class="card">
-        <div class="card-header"><span class="card-title"><i class="ti ti-calendar-event" style="color:#854F0B;"></i> 이번달 만료 예정</span><span id="dash-thismonth-count" class="count-badge"></span></div>
+      <div class="dash-col">
+      <div class="card dsec" id="sec-auto">
+        <div class="card-header" onclick="window.toggleDashSec('sec-auto')"><span class="card-title"><i class="ti ti-refresh" style="color:#185FA5;"></i> 최근 자동연장</span><span class="dsec-r"><span id="dash-auto-count" class="count-badge cb-blue"></span><i class="ti ti-chevron-down dsec-v"></i></span></div>
+        <div class="card-body" style="padding:0 16px;" id="dash-auto"></div>
+      </div>
+      <div class="card dsec" id="sec-this">
+        <div class="card-header" onclick="window.toggleDashSec('sec-this')"><span class="card-title"><i class="ti ti-calendar-event" style="color:#854F0B;"></i> 이번달 만료 예정</span><span class="dsec-r"><span id="dash-thismonth-count" class="count-badge cb-amber"></span><i class="ti ti-chevron-down dsec-v"></i></span></div>
         <div class="card-body" style="padding:0 16px;" id="dash-thismonth"></div>
       </div>
-      <div class="card">
-        <div class="card-header"><span class="card-title"><i class="ti ti-calendar-event" style="color:#185FA5;"></i> 다음달 만료 예정</span><span id="dash-nextmonth-count" class="count-badge"></span></div>
+      <div class="card dsec" id="sec-next">
+        <div class="card-header" onclick="window.toggleDashSec('sec-next')"><span class="card-title"><i class="ti ti-calendar-event" style="color:#185FA5;"></i> 다음달 만료 예정</span><span class="dsec-r"><span id="dash-nextmonth-count" class="count-badge"></span><i class="ti ti-chevron-down dsec-v"></i></span></div>
         <div class="card-body" style="padding:0 16px;" id="dash-nextmonth"></div>
+      </div>
       </div>
     </div>
   </div>
