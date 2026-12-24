@@ -22,6 +22,7 @@ function expireList(year,month){
     return d.getFullYear()===year&&d.getMonth()===month;
   }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
 }
+  function endYmd(v){ var e=new Date(v); return e.getFullYear()+'.'+String(e.getMonth()+1).padStart(2,'0')+'.'+String(e.getDate()).padStart(2,'0'); }
   function expireHtml(list){
   var now=new Date(),todayStr=localDateStr(now);
   if(!list.length) return '<div style="color:#aaa;font-size:12px;padding:12px 0;">없음</div>';
@@ -33,7 +34,7 @@ function expireList(year,month){
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:74px;text-align:right;display:inline-block;">최근3달 '+recentCount+'회</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
         '<span class="dash-mini-right" style="color:'+col+';font-weight:600;min-width:44px;text-align:right;display:inline-block;">'+dDayLabel(d)+'</span>'+
       '</div>'+
       '</div>';
@@ -70,11 +71,10 @@ function renderDashboard() {
   }).sort(function(a,b){ return new Date(b.endDate)-new Date(a.endDate); });
   var auEl=document.getElementById('dash-auto');
   if(auEl) auEl.innerHTML=autoList.map(function(c){
-    var e=new Date(c.endDate),md=String(e.getMonth()+1).padStart(2,'0')+'.'+String(e.getDate()).padStart(2,'0');
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:74px;text-align:right;display:inline-block;">종료 '+md+'</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
         '<span class="dash-mini-right" style="color:#185FA5;font-weight:600;min-width:44px;text-align:right;display:inline-block;">D+'+Math.abs(dDiff(c.endDate))+'</span>'+
       '</div>'+
       '</div>';
