@@ -5,7 +5,7 @@ import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, getStaffCo
 import { initAdmin } from './admin.js';
 import { initDashboard } from './dashboard.js';
 import { renderRegionTab, destroyRegionMap } from './region.js';
-import { collection, query, where, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { collection, doc, query, where, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 var contracts = [];
 var historyData = [];
 var supports = [];
@@ -957,10 +957,8 @@ watchAuth(function(user){
       window.currentUserRole=(info&&info.role)||'staff';
       window.currentUserName=(info&&info.name)||'';
       window.currentUserApps=info.apps||null;
-                  if(!hasAppAccess(info,'car')){ var hl=document.querySelector('.home-link'); if(hl) hl.style.display='none'; }
-      if(!(hasAppAccess(info,'hyg')||info.role==='admin')){ var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display='none'; }
-      else startHygCount();
-      if(!(hasAppAccess(info,'hyg')||info.role==='admin')){ var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display='none'; }
+      window._canCar=hasAppAccess(info,'car'); window._canHyg=hasAppAccess(info,'hyg')||info.role==='admin';
+      applyHomeApps(); listenHomeApps();
       if(!_appStarted){ _appStarted=true; init(); }
       var el=document.getElementById('home-welcome');
       if(el&&info&&info.name) el.innerHTML='<span style="font-weight:600;color:#185FA5;">'+escHtml(info.name)+'</span>님, 반갑습니다 👋';
@@ -972,6 +970,20 @@ watchAuth(function(user){
     loginEl.style.display='flex';
   }
 });
+// 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
+var homeApps={}, homeAppsUnsub=null;
+function applyHomeApps(){
+  var car=!!window._canCar&&homeApps.car!==false, hyg=!!window._canHyg&&homeApps.hyg!==false;
+  var hl=document.querySelector('a.home-link[href="./car/"]'); if(hl) hl.style.display=car?'':'none';
+  var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display=hyg?'':'none';
+  if(hyg) startHygCount();
+  if(window.renderHomeAppsAdmin) window.renderHomeAppsAdmin();
+}
+function listenHomeApps(){
+  if(homeAppsUnsub) return;
+  homeAppsUnsub=onSnapshot(doc(db,'meta','homeApps'), function(s){ homeApps=s.exists()?s.data():{}; window.HOME_APPS=homeApps; applyHomeApps(); },
+    function(e){ console.warn('홈 화면 설정', e.code); applyHomeApps(); });
+}
 // apps 필드가 없으면(기존 직원) 모든 앱 허용
 function hasAppAccess(info,app){ return !info||!info.apps||info.apps.indexOf(app)>=0; }
 // 홈 화면 위생점검 버튼에 이번 분기 진행 (완료 / 전체)

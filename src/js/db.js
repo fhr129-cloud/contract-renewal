@@ -192,6 +192,8 @@ export function removeAllowedUser(phone){
   return deleteDoc(doc(db,'allowedUsers',p));
 }
 // 마지막 백업 기록 (meta/backup)
+// 홈 화면 앱 켜기/끄기 (회사 전체 공통): meta/homeApps { car:true|false, hyg:true|false }
+export function setHomeApp(k,on){ var o={}; o[k]=!!on; o.updatedAt=serverTimestamp(); return setDoc(doc(db,'meta','homeApps'),o,{merge:true}); }
 export async function getBackupInfo(){ var s=await getDoc(doc(db,'meta','backup')); return s.exists()?s.data():null; }
 export function setBackupInfo(by){ return setDoc(doc(db,'meta','backup'),{ at:new Date().toISOString(), by:by||'' }); }
 export async function fetchAllForBackup(){

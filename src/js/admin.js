@@ -1,5 +1,5 @@
 // admin.js — 관리자 기능 (엑셀/백업/동기화)
-import { fetchAllForBackup, getBackupInfo, setBackupInfo, updateContract, saveStaff, deleteStaff, importStaff, ensureAllowedUser, removeAllowedUser, listAllowedRoles, saveStaffOrder, auth } from './db.js';
+import { fetchAllForBackup, getBackupInfo, setBackupInfo, updateContract, saveStaff, deleteStaff, importStaff, ensureAllowedUser, removeAllowedUser, listAllowedRoles, saveStaffOrder, auth, setHomeApp } from './db.js';
 import { DEFAULT_STAFF, COLOR_PALETTE, fullName, hasApp } from './staff.js';
 import { calcStatus, STATUS_META, fmtDate, dDiff, priceLabel } from './utils.js';
 
@@ -149,10 +149,19 @@ export function initAdmin(ctx){
   window.setAdminTab=function(t){
     window._adminTab=t;
     document.querySelectorAll('#admin-tabs .tab-btn').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-t')===t); });
-    var c=document.getElementById('admin-contracts'), s=document.getElementById('admin-staff');
-    if(c) c.style.display=t==='staff'?'none':'';
+    var c=document.getElementById('admin-contracts'), s=document.getElementById('admin-staff'), h=document.getElementById('admin-home');
+    if(c) c.style.display=(t==='staff'||t==='home')?'none':'';
     if(s) s.style.display=t==='staff'?'':'none';
+    if(h) h.style.display=t==='home'?'':'none';
+    if(t==='home') window.renderHomeAppsAdmin();
     if(t==='staff'){ if(!rolesLoaded) loadRoles(); window.renderStaffAdmin(); }
+  };
+  // 홈 화면 앱 켜기/끄기: 체크 한 번에 바로 저장, 모든 직원 홈에 바로 반영
+  window.renderHomeAppsAdmin=function(){ var ha=window.HOME_APPS||{};
+    ['car','hyg'].forEach(function(k){ var b=document.getElementById('ha-'+k); if(b) b.checked=ha[k]!==false; }); };
+  window.toggleHomeApp=async function(k,on){
+    try{ await setHomeApp(k,on); showToast((k==='car'?'차량 예약':'위생점검')+(on?' 버튼을 홈에 보여요.':' 버튼을 홈에서 숨겼어요.')); }
+    catch(e){ console.error(e); showToast('저장하지 못했어요.'); window.renderHomeAppsAdmin(); }
   };
   // 색상: 다른 직원과 겹치지 않는 색을 자동으로
   function usedColors(exceptId){ return (window.STAFF_ALL||[]).filter(function(s){ return s.id!==exceptId&&s.active!==false; }).map(function(s){ return String(s.color||'').toLowerCase(); }); }
@@ -260,6 +269,8 @@ export function initAdmin(ctx){
         var sel=document.getElementById('sf-group');
     if(sel){ if(!sel.options.length) sel.innerHTML=DEPTS.map(function(d){ return '<option value="'+d.v+'">'+d.label+'</option>'; }).join(''); sel.value=form.group; }
     ['fs','car','hyg','admin'].forEach(function(k){ var b=document.getElementById(k==='admin'?'sf-admin':'sf-app-'+k); if(b) b.checked=!!form[k]; });
+    var HA=window.HOME_APPS||{};   // 홈에서 끈 앱은 권한 체크도 숨김
+    ['car','hyg'].forEach(function(k){ var x=document.getElementById('sf-app-'+k); if(x&&x.parentNode) x.parentNode.style.display=HA[k]===false?'none':''; });
     var hint=document.getElementById('sf-perm-hint');
     if(hint) hint.textContent=form.admin?'관리자: 계약 수정·직원 관리·모든 일정과 차량 예약을 고칠 수 있어요.'
       :(!form.fs&&!form.car?'하나 이상 골라주세요.':!form.fs?'FS 사업장·일정 데이터는 볼 수 없어요.':'');
