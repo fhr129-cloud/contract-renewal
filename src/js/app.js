@@ -1033,7 +1033,7 @@ window.addEventListener('popstate',function(e){
   
   // state.modal이거나, 모달이 열려있으면 모달 닫기 우선
   var dashModal=document.getElementById('dash-modal');
-  if(dashModal){ dashModal.remove(); document.querySelectorAll('.stat-card').forEach(function(c){ c.classList.remove('active-card'); }); return; }
+  if(dashModal){ dashModal.remove(); document.querySelectorAll('.stat-card,.kpi-cell').forEach(function(c){ c.classList.remove('active-card'); }); return; }
   if(document.getElementById('hist-form-popup')){ closeHistForm(); return; }
   if(document.getElementById('ym-picker')){ document.getElementById('ym-picker').remove(); return; }
   var tsModal=document.getElementById('type-select-modal');
@@ -2088,7 +2088,7 @@ function addRipple(e){
   setTimeout(function(){ r.remove(); },500);
 }
 document.addEventListener('click',function(e){
-  var btn=e.target.closest('.btn,.stat-card,.biz-card,.dash-mini-item,.home-btn,.tab-btn');
+  var btn=e.target.closest('.btn,.stat-card,.kpi-cell,.biz-card,.dash-mini-item,.home-btn,.tab-btn');
   if(btn){ btn.classList.add('ripple-wrap'); addRipple({currentTarget:btn,clientX:e.clientX,clientY:e.clientY}); }
 });
 function showToast(msg){

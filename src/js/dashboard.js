@@ -17,6 +17,7 @@ function expireList(year,month){
   return contracts.filter(function(c){
     if(c.terminated) return false;
     if(!c.endDate) return false;
+    if(dDiff(c.endDate)<0) return false;   // 이미 지난 건 '최근 자동연장'에 표시
     var d=new Date(c.endDate);
     return d.getFullYear()===year&&d.getMonth()===month;
   }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
@@ -47,85 +48,13 @@ function renderDashboard() {
   contracts.forEach(function(c){ if(c.terminated) return; var s=calcStatus(c); if(s==='urgent') counts.urgent++; else if(s==='near') counts.near++; else if(s==='auto') counts.auto++; else counts.ok++; });
   function mk(id,cls,icon,label,count) {
     var el=document.getElementById(id); if(!el) return;
-    el.innerHTML='<div class="stat-icon '+cls+'"><i class="ti '+icon+'"></i></div><div class="stat-info"><div class="stat-label">'+label+'</div><div class="stat-val '+cls+'">'+count+'</div></div>';
+    el.innerHTML='<div class="kpi-num stat-val '+cls+'">'+count+'</div><div class="kpi-lbl">'+label+'</div>';
   }
   mk('card-total','blue','ti-building','전체 사업장',counts.total);
-  mk('card-urgent','red','ti-alert-circle','긴급 (D-30)',counts.urgent);
-  mk('card-near','amber','ti-clock','임박 (D-90)',counts.near);
+  mk('card-urgent','red','ti-alert-circle','긴급',counts.urgent);
+  mk('card-near','amber','ti-clock','임박',counts.near);
   mk('card-auto','blue2','ti-refresh','자동연장',counts.auto);
   mk('card-ok','green','ti-check','여유',counts.ok);
-
-  var todayStr=localDateStr(now);
-  var todayItems=supports.filter(function(s){
-    if(!s.date) return false;
-    var start=s.date.slice(0,10);
-    var end=s.dateEnd?s.dateEnd.slice(0,10):start;
-    return todayStr>=start&&todayStr<=end;
-  });
-  var schedEl=document.getElementById('dash-today-schedule');
-  if(schedEl){
-    var staffOrderDash=Object.keys(STAFF_MAP);
-    var mealOrderDash=['조식','오전','중식','오후','석식','야식'];
-    var sortedItems=todayItems.slice().sort(function(a,b){
-      var an=a.staffNames&&a.staffNames.length?a.staffNames[0]:(a.staffName||'');
-      var bn=b.staffNames&&b.staffNames.length?b.staffNames[0]:(b.staffName||'');
-      var ai=staffOrderDash.findIndex(function(n){ return an.includes(n); });
-      var bi=staffOrderDash.findIndex(function(n){ return bn.includes(n); });
-      if(ai===-1) ai=99; if(bi===-1) bi=99;
-      if(ai!==bi) return ai-bi;
-      var am=a.meals&&a.meals.length?mealOrderDash.indexOf(a.meals[0]):-1;
-      var bm=b.meals&&b.meals.length?mealOrderDash.indexOf(b.meals[0]):-1;
-      if(am===-1) am=99; if(bm===-1) bm=99;
-      return am-bm;
-    });
-    if(!sortedItems.length){
-      schedEl.innerHTML='<div class="today-schedule-empty">오늘 등록된 일정이 없어요</div>';
-    } else {
-      var teamItems=sortedItems.filter(function(s){ return s.type==='team'; });
-      var supportItems=sortedItems.filter(function(s){ return !s.type||s.type==='support'; });
-      var personalItems=sortedItems.filter(function(s){ return s.type==='personal'; });
-      var html='';
-      if(teamItems.length){
-        html+='<div style="margin-bottom:8px;">'+
-          '<div style="font-size:11px;font-weight:600;color:#854F0B;margin-bottom:4px;">📢 팀 공지</div>'+
-          teamItems.map(function(s){
-            return '<div onclick="openCalPopupSingle(\''+s.id+'\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:.5px solid #FAE8B0;font-size:13px;" class="today-item-inner">'+
-              '<span style="font-weight:600;flex:1;">'+s.bizName+'</span>'+
-              '<span style="font-size:12px;color:#888;white-space:nowrap;">'+(s.content||'')+'</span>'+
-            '</div>';
-          }).join('')+
-        '</div>';
-      }
-      if(supportItems.length){
-        html+='<div style="margin-bottom:8px;">'+
-          '<div style="font-size:11px;font-weight:600;color:#185FA5;margin-bottom:4px;">📋 업장 지원</div>'+
-          supportItems.map(function(s){
-            var staffStr=s.staffNames&&s.staffNames.length?s.staffNames.join(', '):(s.staffName||'');
-            return '<div onclick="openCalPopupSingle(\''+s.id+'\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:.5px solid #C8DEFA;font-size:13px;">'+
-              '<span class="badge-cat '+(getStaffColor(staffStr)||'')+'">'+staffStr.split(',').map(function(n){ return n.trim().split(' ')[0]; }).join(', ')+'</span>'+
-              '<span style="font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+s.bizName+'</span>'+
-              '<span style="font-size:12px;color:#888;white-space:nowrap;flex-shrink:0;">'+(s.category||'')+'</span>'+
-            '</div>';
-          }).join('')+
-        '</div>';
-      }
-      if(personalItems.length){
-        html+='<div style="margin-bottom:8px;">'+
-          '<div style="font-size:11px;font-weight:600;color:#555;margin-bottom:4px;">👤 개인 일정</div>'+
-          personalItems.map(function(s){
-            var staffStr=s.staffNames&&s.staffNames.length?s.staffNames.join(', '):(s.staffName||'');
-            var isLeave=s.personalType==='연차'||s.personalType==='반차(오전)'||s.personalType==='반차(오후)';
-            return '<div onclick="openCalPopupSingle(\''+s.id+'\')" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:.5px solid #e0e0dc;font-size:13px;">'+
-              '<span class="badge-cat" style="'+(isLeave?'background:#FFCDD2;color:#A32D2D;':'')+'">'+staffStr.split(',').map(function(n){ return n.trim().split(' ')[0]; }).join(', ')+'</span>'+
-              '<span style="font-weight:600;flex:1;">'+s.bizName+'</span>'+
-              '<span style="font-size:12px;color:#888;white-space:nowrap;">'+(s.content||'')+'</span>'+
-            '</div>';
-          }).join('')+
-        '</div>';
-      }
-      schedEl.innerHTML=html;
-    }
-  }
 
   var thisY=now.getFullYear(),thisM=now.getMonth();
   var nextY=thisM===11?thisY+1:thisY,nextM=thisM===11?0:thisM+1;
@@ -134,11 +63,28 @@ function renderDashboard() {
   var nmEl=document.getElementById('dash-nextmonth'); if(nmEl) nmEl.innerHTML=expireHtml(nextList);
   var tmC=document.getElementById('dash-thismonth-count'); if(tmC) tmC.textContent=thisList.length+'건';
   var nmC=document.getElementById('dash-nextmonth-count'); if(nmC) nmC.textContent=nextList.length+'건';
-  // 0건인 만료 예정 상자는 숨김 (하나만 남으면 한 칸 전체 폭)
-  if(tmEl) tmEl.closest('.card').style.display=thisList.length?'':'none';
-  if(nmEl) nmEl.closest('.card').style.display=nextList.length?'':'none';
-  var eg=document.querySelector('.dash-expire-grid');
-  if(eg){ eg.style.display=(thisList.length||nextList.length)?'grid':'none'; eg.style.gridTemplateColumns=(thisList.length&&nextList.length)?'1fr 1fr':'1fr'; }
+  // 최근 자동연장 (종료일이 지난 지 90일 이내, 최근 것부터)
+  var autoList=contracts.filter(function(c){
+    if(c.terminated||!c.endDate) return false;
+    var d=dDiff(c.endDate); return d<0&&d>=-90;
+  }).sort(function(a,b){ return new Date(b.endDate)-new Date(a.endDate); });
+  var auEl=document.getElementById('dash-auto');
+  if(auEl) auEl.innerHTML=autoList.map(function(c){
+    var e=new Date(c.endDate),md=String(e.getMonth()+1).padStart(2,'0')+'.'+String(e.getDate()).padStart(2,'0');
+    return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
+      '<span class="dash-mini-name">'+c.name+'</span>'+
+      '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
+        '<span style="font-size:11px;color:#aaa;min-width:74px;text-align:right;display:inline-block;">종료 '+md+'</span>'+
+        '<span class="dash-mini-right" style="color:#185FA5;font-weight:600;min-width:44px;text-align:right;display:inline-block;">D+'+Math.abs(dDiff(c.endDate))+'</span>'+
+      '</div>'+
+      '</div>';
+  }).join('');
+  var auC=document.getElementById('dash-auto-count'); if(auC) auC.textContent=autoList.length+'건';
+  // 0건인 상자는 숨김
+  [['sec-auto',autoList.length],['sec-this',thisList.length],['sec-next',nextList.length]].forEach(function(x){
+    var el=document.getElementById(x[0]); if(el) el.style.display=x[1]?'':'none';
+  });
+  applyDashOpen();
   // 최근 계약 업데이트
   
   var recentUpdates=[];
@@ -158,6 +104,7 @@ function renderDashboard() {
   });
 recentUpdates.sort(function(a,b){ return b.updDate-a.updDate; });
   var recentEl=document.getElementById('recent-update-list');
+  var upC=document.getElementById('dash-upd-count'); if(upC) upC.textContent=Math.min(recentUpdates.length,20)+'건';
   
   function isNewItem(x){ return x.latest.addType!=='terminate'&&(x.latest.addType==='new'||x.prev===null); }   // 화면 '신규' 표시와 같은 기준
   var news=recentUpdates.filter(isNewItem);
@@ -427,8 +374,24 @@ function renderSupStat(tab){
   }
 }
 
+// 휴대폰: 섹션 접기/펼치기 (펼친 상태 기억)
+function getDashOpen(){ try{ return JSON.parse(localStorage.getItem('dashOpen')||'[]'); }catch(e){ return []; } }
+function applyDashOpen(){
+  var open=getDashOpen();
+  ['sec-upd','sec-auto','sec-this','sec-next'].forEach(function(id){
+    var el=document.getElementById(id); if(el) el.classList.toggle('open',open.indexOf(id)!==-1);
+  });
+}
+window.toggleDashSec=function(id){
+  if(window.innerWidth>700) return;
+  var open=getDashOpen(),i=open.indexOf(id);
+  if(i===-1) open.push(id); else open.splice(i,1);
+  try{ localStorage.setItem('dashOpen',JSON.stringify(open)); }catch(e){}
+  applyDashOpen();
+};
+
 window.toggleDashCard=function(el,filter) {
-  document.querySelectorAll('.stat-card').forEach(function(c){ c.classList.remove('active-card'); });
+  document.querySelectorAll('.stat-card,.kpi-cell').forEach(function(c){ c.classList.remove('active-card'); });
   el.classList.add('active-card');
   var labels={all:'전체 사업장',urgent:'긴급 (D-30)',near:'임박 (D-90)',auto:'자동연장',ok:'여유'};
   var list=contracts.filter(function(c){ if(c.terminated) return false; var s=calcStatus(c); return filter==='all'?true:s===filter; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
@@ -467,11 +430,11 @@ window.toggleDashCard=function(el,filter) {
 };
 window.closeDashModal=function(){
   var m=document.getElementById('dash-modal'); if(m) m.remove();
-  document.querySelectorAll('.stat-card').forEach(function(c){ c.classList.remove('active-card'); });
+  document.querySelectorAll('.stat-card,.kpi-cell').forEach(function(c){ c.classList.remove('active-card'); });
 };
 window._closeDashModalFromPop=function(){
   var m=document.getElementById('dash-modal'); if(m) m.remove();
-  document.querySelectorAll('.stat-card').forEach(function(c){ c.classList.remove('active-card'); });
+  document.querySelectorAll('.stat-card,.kpi-cell').forEach(function(c){ c.classList.remove('active-card'); });
 };
   window.renderDashboard=renderDashboard;
 window.renderSupStat=renderSupStat;
