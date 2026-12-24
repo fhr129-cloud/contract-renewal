@@ -134,7 +134,11 @@ function renderDashboard() {
   var nmEl=document.getElementById('dash-nextmonth'); if(nmEl) nmEl.innerHTML=expireHtml(nextList);
   var tmC=document.getElementById('dash-thismonth-count'); if(tmC) tmC.textContent=thisList.length+'건';
   var nmC=document.getElementById('dash-nextmonth-count'); if(nmC) nmC.textContent=nextList.length+'건';
-
+  // 0건인 만료 예정 상자는 숨김 (하나만 남으면 한 칸 전체 폭)
+  if(tmEl) tmEl.closest('.card').style.display=thisList.length?'':'none';
+  if(nmEl) nmEl.closest('.card').style.display=nextList.length?'':'none';
+  var eg=document.querySelector('.dash-expire-grid');
+  if(eg){ eg.style.display=(thisList.length||nextList.length)?'grid':'none'; eg.style.gridTemplateColumns=(thisList.length&&nextList.length)?'1fr 1fr':'1fr'; }
   // 최근 계약 업데이트
   
   var recentUpdates=[];
@@ -162,7 +166,7 @@ recentUpdates.sort(function(a,b){ return b.updDate-a.updDate; });
   var sortedList=[].concat(news,renewals,terminations);
   if(recentEl){
     if(!sortedList.length){
-      recentEl.innerHTML='<div style="color:#aaa;font-size:12px;padding:12px 0;">최근 30일 계약 변경 내역이 없어요</div>';
+      recentEl.innerHTML='<div style="color:#aaa;font-size:12px;padding:12px 0;">최근 90일 계약 변경 내역이 없어요</div>';
     } else {
     
     recentEl.innerHTML=sortedList.slice(0,20).map(function(item){
