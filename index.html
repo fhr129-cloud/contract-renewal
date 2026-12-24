@@ -487,6 +487,7 @@ tbody tr:hover td{background:#fafaf8;cursor:pointer;}
 
 /* ── 직원 관리 ── */
 .staff-card{padding:18px 16px 16px;}
+.ha-row{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-top:.5px solid #f0f0ec;font-size:15px;cursor:pointer;}.ha-row:first-of-type{border-top:0;}.ha-row input{width:20px;height:20px;margin:0;accent-color:#185FA5;cursor:pointer;}
 .tab-cnt{font-size:11px;color:#aaa;font-weight:400;margin-left:2px;}
 .tab-btn.active .tab-cnt{color:#185FA5;}
 .staff-grip{cursor:grab;color:#bbb;font-size:18px;display:flex;align-items:center;padding:4px 2px;touch-action:none;}
@@ -763,6 +764,14 @@ body{overflow-x:clip;}
     <div class="tab-bar" id="admin-tabs">
       <button class="tab-btn active" data-t="contracts" onclick="setAdminTab('contracts')">사업장 계약</button>
       <button class="tab-btn" data-t="staff" onclick="setAdminTab('staff')">직원 관리 <span id="admin-staff-count" class="tab-cnt"></span></button>
+      <button class="tab-btn" data-t="home" onclick="setAdminTab('home')">홈 화면</button>
+    </div>
+    <div id="admin-home" style="display:none;">
+      <div class="card staff-card">
+        <div style="font-size:15px;font-weight:600;margin-bottom:6px;">홈 화면에 보일 앱</div>
+        <label class="ha-row"><span>차량 예약</span><input type="checkbox" id="ha-car" onchange="toggleHomeApp('car',this.checked)"></label>
+        <label class="ha-row"><span>위생점검</span><input type="checkbox" id="ha-hyg" onchange="toggleHomeApp('hyg',this.checked)"></label>
+      </div>
     </div>
     <div id="admin-contracts">
     <div class="toolbar">
