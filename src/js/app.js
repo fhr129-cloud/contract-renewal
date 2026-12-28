@@ -1,4 +1,4 @@
-import { listenContracts, listenHistory, listenSupports, addContract, updateContract, deleteContract, addHistory, addSupport, updateSupport, updateSupportBizName, deleteSupport,  saveHistoryRecords, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db } from './db.js';
+import { listenContracts, listenHistory, listenSupports, addContract, updateContract, deleteContract, addHistory, addSupport, updateSupport, updateSupportBizName, deleteSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
 import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel } from './utils.js';
 import { COORDS } from './coords.js';
 import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
@@ -243,6 +243,37 @@ function setMeals(meals) {
     });
   }
 }
+// ── CS: 끼니별 식수 · 도착시간 { 중:{n:240,t:'11:20'}, … } ──
+var CS_MEALS=[['조','조식'],['중','중식'],['석','석식'],['야','야식']];
+window.csMealToggle=function(cb){
+  var row=cb.closest('.cs-mr'); if(!row) return;
+  row.querySelectorAll('.cs-n,.cs-t').forEach(function(i){ i.disabled=!cb.checked; if(!cb.checked) i.value=''; });
+};
+function setCsMeals(v){
+  v=v||{};
+  document.querySelectorAll('#cs-meal-group .cs-mr').forEach(function(row){
+    var m=v[row.dataset.m], cb=row.querySelector('input[type=checkbox]');
+    cb.checked=!!m;
+    row.querySelector('.cs-n').value=m&&m.n?m.n:''; row.querySelector('.cs-t').value=m&&m.t?m.t:'';
+    row.querySelectorAll('.cs-n,.cs-t').forEach(function(i){ i.disabled=!m; });
+  });
+}
+function getCsMeals(){
+  var r={};
+  document.querySelectorAll('#cs-meal-group .cs-mr').forEach(function(row){
+    if(!row.querySelector('input[type=checkbox]').checked) return;
+    r[row.dataset.m]={ n:parseInt(row.querySelector('.cs-n').value)||0, t:row.querySelector('.cs-t').value||'' };
+  });
+  return r;
+}
+function csMealsText(v,key){
+  var p=[]; v=v||{};
+  CS_MEALS.forEach(function(m){ var x=v[m[0]]; if(!x) return;
+    if(key==='n'&&x.n) p.push(m[1]+' '+Number(x.n).toLocaleString());
+    if(key==='t'&&x.t) p.push(m[1]+' '+x.t);
+  });
+  return p.length?p.join(' · '):'-';
+}
 function mealsDisplay(meals) {
   if(!meals) return '-';
   if(typeof meals==='string') return meals;
@@ -315,7 +346,7 @@ function setContacts(contacts) {
 window.addNutriRow = function() {
   var wrap=document.getElementById('nutritionist-rows'); if(!wrap) return;
   var div=document.createElement('div'); div.className='nutri-row'; div.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:6px;';
-  div.innerHTML='<input type="text" placeholder="이름 · 직책" class="nutri-name" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
+  div.innerHTML='<input type="text" placeholder="'+(getTeam()==='cs'?'이름':'이름 · 직책')+'" class="nutri-name" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
     '<input type="text" placeholder="연락처" class="nutri-phone" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
     '<button type="button" class="btn sm danger" onclick="removeNutriRow(this)"><i class="ti ti-trash"></i></button>';
   wrap.appendChild(div);
@@ -330,7 +361,7 @@ function getNutritionists() {
   rows.forEach(function(row){
     var n=row.querySelector('.nutri-name').value.trim(),p=row.querySelector('.nutri-phone').value.trim();
     if(n||p){
-      if(n&&!n.includes('영양사')&&!n.includes('팀장')&&!n.includes('과장')&&!n.includes('대리')&&!n.includes('주임')&&!n.includes('차장')&&!n.includes('부장')&&!n.includes('이사')&&!n.includes('사원')) n=n+' 영양사';
+      if(getTeam()!=='cs'&&n&&!n.includes('영양사')&&!n.includes('팀장')&&!n.includes('과장')&&!n.includes('대리')&&!n.includes('주임')&&!n.includes('차장')&&!n.includes('부장')&&!n.includes('이사')&&!n.includes('사원')) n=n+' 영양사';
       r.push({name:n,phone:p});
     }
   }); return r;
@@ -341,7 +372,7 @@ function setNutritionists(list) {
   var data=list&&list.length?list:[{name:'',phone:''}];
   data.forEach(function(nt){
     var div=document.createElement('div'); div.className='nutri-row'; div.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:6px;';
-    div.innerHTML='<input type="text" placeholder="이름 · 직책" class="nutri-name" value="'+(nt.name||'')+'" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
+    div.innerHTML='<input type="text" placeholder="'+(getTeam()==='cs'?'이름':'이름 · 직책')+'" class="nutri-name" value="'+(nt.name||'')+'" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
       '<input type="text" placeholder="연락처" class="nutri-phone" value="'+(nt.phone||'')+'" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
       '<button type="button" class="btn sm danger" onclick="removeNutriRow(this)"><i class="ti ti-trash"></i></button>';
     wrap.appendChild(div);
@@ -791,7 +822,7 @@ window.submitTeam=async function(){
 // ── 초기화 ──────────────────────────
 async function init() {
   listenStaff(function(list){
-    applyStaff(list.length?list:DEFAULT_STAFF);
+    applyStaff(list.length?list:(getTeam()==='cs'?[]:DEFAULT_STAFF));   // CS는 기본 명단 없음
     var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
     if(currentPage&&!modalOpen) renderPage(currentPage);
         if(window.renderStaffAdmin) window.renderStaffAdmin();
@@ -806,6 +837,7 @@ async function init() {
 
   listenContracts(function(data){
     contracts=data; paintHygCount();
+    paintCsImport();
     if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
     ssOptions=data.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
     // 관리자가 접속해 있으면 사업장 이름을 차량 예약 앱 행선지 목록으로 복사
@@ -957,7 +989,12 @@ watchAuth(function(user){
       window.currentUserRole=(info&&info.role)||'staff';
       window.currentUserName=(info&&info.name)||'';
       window.currentUserApps=info.apps||null;
-      window._canCar=hasAppAccess(info,'car'); window._canHyg=hasAppAccess(info,'hyg')||info.role==='admin';
+      // 팀: 'cs'면 CS 데이터, 'both'(두 팀 관리자)는 고른 팀, 나머지는 FS
+      var dept=info.dept||'fs', team=dept==='cs'?'cs':'fs';
+      if(dept==='both'){ try{ team=localStorage.getItem('fsTeam')==='cs'?'cs':'fs'; }catch(e){} }
+      setTeam(team); window.currentDept=dept; applyTeamUI();
+      // CS팀은 차량 예약·위생점검을 쓰지 않음
+      window._canCar=team!=='cs'&&hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
       applyHomeApps(); listenHomeApps();
       if(!_appStarted){ _appStarted=true; init(); }
       var el=document.getElementById('home-welcome');
@@ -970,6 +1007,42 @@ watchAuth(function(user){
     loginEl.style.display='flex';
   }
 });
+// 팀에 맞게 이름 바꾸기 (FS 사업장 관리 ↔ CS 사업장 관리) + 두 팀 관리자용 팀 고르기
+function teamLabel(){ return getTeam()==='cs'?'CS':'FS'; }
+function applyTeamUI(){
+  var T=teamLabel();
+  document.title=T+' 사업장 관리';
+  var lg=document.getElementById('home-logo-anim'); if(lg) lg.textContent='📋 '+T+' 사업장 관리';
+  var sb=document.getElementById('home-sub-anim'); if(sb) sb.textContent=T+' 사업장 현황 관리 시스템';
+  var bl=document.getElementById('home-biz-lbl'); if(bl) bl.textContent=T+' 사업장 현황';
+  [].forEach.call(document.querySelectorAll('.team-lbl'), function(e){ e.textContent=T; });
+  var sw=document.getElementById('team-switch');
+  if(sw){ sw.style.display=window.currentDept==='both'?'':'none'; sw.value=getTeam(); }
+  // CS는 이동급식: 영양사 → 배송기사, 운영끼니 → 식수·도착시간
+  var cs=getTeam()==='cs';
+  var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
+  var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 · 배송기사 검색...':'사업장명 · 영양사명 검색...';
+  [['fg-avg',!cs],['fg-meals',!cs],['cs-meal-group',cs]].forEach(function(x){ var e=document.getElementById(x[0]); if(e) e.style.display=x[1]?'':'none'; });
+  var ht=document.querySelector('#admin-tabs [data-t="home"]'); if(ht) ht.style.display=cs?'none':'';
+  var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 책임별 · 지도':'팀별 · 책임별 · 지도';
+  var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
+  var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
+}
+// CS 사업장 이름 한 번에 등록 (CS 사업장이 하나도 없을 때만 관리자 화면에 나타남)
+var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장", "엔코스2공장", "아토텍코리아", "장원에스알", "㈜영재모터스", "나노테크미쿠니", "투원포장(서브원內)", "맥서브(고렴)", "알앤알(고렴)", "코스맥스(고렴)", "발렉스코리아(2공장)", "(오산)삼천리 모터스 (동탄BMW서비스센터)", "인테그리스 코리아", "쥴릭파마코리아㈜", "삼성제약", "대웅바이오", "델콤", "(주)코디", "놀이터컴퍼니", "유니젯", "(주)화이트생명과학", "디인엔티(향남)", "제이디아이", "티오에스", "한국케이밸브", "신세계코스매틱", "삼원코로넷", "티오케이", "진영정기", "케이에스팩", "시디즈", "디엘(안성, 천안)", "Jy로지스", "한길설비(에이렘)", "우진로지스", "파란구슬", "안중방정환", "안중푸른학교", "현덕언더스쿨", "해피홈방정환", "서평택방정환", "평택청소년문화센터", "세인트폴프랩동탄", "화성고", "삼괴고", "두레자연고", "발안바이오과학고", "동탄국제고", "평택고", "신한고", "병점고", "현화고", "뽀득화성센터"];
+function paintCsImport(){
+  var card=document.getElementById('cs-import-card'); if(!card) return;
+  var on=getTeam()==='cs'&&isAdmin()&&!contracts.length;
+  card.style.display=on?'flex':'none';
+  var n=document.getElementById('cs-import-n'); if(n) n.textContent=CS_NAMES.length;
+}
+window.importCsNames=async function(){
+  if(getTeam()!=='cs'||contracts.length) return;
+  if(!confirm('CS 사업장 '+CS_NAMES.length+'곳을 이름만 등록할까요?')) return;
+  try{ await importContractNames(CS_NAMES); showToast(CS_NAMES.length+'곳을 등록했어요.'); }
+  catch(e){ console.error(e); showToast('등록하지 못했어요.'); }
+};
+window.switchTeam=function(v){ try{ localStorage.setItem('fsTeam', v==='cs'?'cs':'fs'); }catch(e){} location.reload(); };
 // 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
 var homeApps={}, homeAppsUnsub=null;
 function applyHomeApps(){
@@ -978,6 +1051,7 @@ function applyHomeApps(){
   var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display=hyg?'':'none';
   if(hyg) startHygCount();
   if(window.renderHomeAppsAdmin) window.renderHomeAppsAdmin();
+  paintCalTeamSw();
 }
 function listenHomeApps(){
   if(homeAppsUnsub) return;
@@ -1061,7 +1135,7 @@ function applyState(state) {
     if(tabBar) tabBar.style.display='none';
   } else if(state.screen==='page'){
     document.getElementById('app').style.display='flex'; currentPage=state.page;
-    var titles={dashboard:'대시보드',support:'운영지원',businesses:'FS 사업장 현황',admin:'관리자 수정'};
+    var titles={dashboard:'대시보드',support:'운영지원',businesses:teamLabel()+' 사업장 현황',admin:'관리자 수정'};
     document.getElementById('page-title').textContent=titles[state.page]||'';
     var actions=document.getElementById('top-actions'); actions.innerHTML='';
         if(state.page==='admin') actions.innerHTML='<button class="btn primary" onclick="openAddModal()"><i class="ti ti-plus"></i> 추가</button><button class="btn" onclick="toggleAdminMore(this)" aria-label="더보기"><i class="ti ti-dots"></i> 더보기</button>';
@@ -1125,6 +1199,7 @@ window.goDetail=function(id){ if(!id||id==='undefined') return; var s={screen:'d
 window.goDetailByName=function(name){ var c=contracts.find(function(x){ return x.name===name; }); if(c) goDetail(c.id); };
 window.goBackFromDetail=function(){ history.back(); };
 function renderPage(page) {
+  paintCalTeamSw();
   if(page==='dashboard') renderDashboard();
   if(page==='support'){ renderCalendar(); initSS(); }
   if(page==='businesses') renderBizTab();
@@ -1174,14 +1249,19 @@ function renderDetail(c) {
     '<div class="detail-row"><span class="detail-label">계약 상태</span><div class="detail-val" style="display:flex;align-items:center;gap:8px;">'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span><span style="color:#A32D2D;font-weight:500;">'+fmtDate(c.endDate)+' 해지</span>':c.terminated?'<span class="badge urgent">해지</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span><span style="color:'+col+';font-weight:500;">'+dDayLabel(d)+'</span>')+'</div></div>'+
     '<div class="detail-row"><span class="detail-label">소재지</span><span class="detail-val">'+(c.addr||'-')+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">담당자</span><span class="detail-val">'+contactHtml+'</span></div>'+
-    '<div class="detail-row"><span class="detail-label">담당영양사</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>'+
-    '<div class="detail-row"><span class="detail-label">팀/책임</span><span class="detail-val">'+(c.team?c.team+'팀':'-')+' / '+(c.resp||'-')+'</span></div>'+
+    '<div class="detail-row"><span class="detail-label">'+(getTeam()==='cs'?'배송기사':'담당영양사')+'</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>'+
+    (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">책임</span><span class="detail-val">'+(c.resp||'-')+'</span></div>'
+      :'<div class="detail-row"><span class="detail-label">팀/책임</span><span class="detail-val">'+(c.team?c.team+'팀':'-')+' / '+(c.resp||'-')+'</span></div>')+
     '</div>'+
     '<div class="detail-section"><div class="detail-section-title">계약 정보</div>'+
     '<div class="detail-row"><span class="detail-label">계약기간</span><span class="detail-val">'+fmtDate(c.startDate)+' ~ '+fmtDate(c.endDate)+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">계약단가</span><span class="detail-val">'+priceLabel(c)+'</span></div>'+
-    '<div class="detail-row"><span class="detail-label">월평균식수</span><span class="detail-val">'+(c.avgMeals?Number(c.avgMeals).toLocaleString()+'식':'-')+'</span></div>'+
-    '<div class="detail-row"><span class="detail-label">운영끼니</span><span class="detail-val" style="white-space:pre-line;">'+mealsDisplay(c.meals)+'</span></div>'+
+    (getTeam()==='cs'?
+      '<div class="detail-row"><span class="detail-label">식수</span><span class="detail-val">'+csMealsText(c.csMeals,'n')+'</span></div>'+
+      '<div class="detail-row"><span class="detail-label">도착시간</span><span class="detail-val">'+csMealsText(c.csMeals,'t')+'</span></div>'
+    :
+      '<div class="detail-row"><span class="detail-label">월평균식수</span><span class="detail-val">'+(c.avgMeals?Number(c.avgMeals).toLocaleString()+'식':'-')+'</span></div>'+
+      '<div class="detail-row"><span class="detail-label">운영끼니</span><span class="detail-val" style="white-space:pre-line;">'+mealsDisplay(c.meals)+'</span></div>')+
     '<div class="detail-row"><span class="detail-label">특이사항</span><span class="detail-val">'+(c.note||'-')+'</span></div>'+
     '</div>'+
     '<div class="detail-section"><div class="detail-section-title">계약 히스토리</div>'+histHtml+'</div>'+
@@ -1231,7 +1311,7 @@ window.setCalView=function(view){
   document.getElementById('view-month-btn').classList.toggle('active-filter',view==='month');
   document.getElementById('view-week-btn').classList.toggle('active-filter',view==='week');
   var mb=document.getElementById('month-mode-btns');
-  if(mb) mb.style.display=view==='month'?'flex':'none';
+  if(mb) mb.style.display=(view==='month'&&!calOther)?'flex':'none';
   
   renderCalendar();
 };
@@ -1247,7 +1327,44 @@ window.changeMonth=function(dir){
   else{calMonth+=dir;if(calMonth>11){calMonth=0;calYear++;}if(calMonth<0){calMonth=11;calYear--;}}
   renderCalendar();
 };
+// ── 운영지원: 상대 팀 달력 보기 (보기만) ──
+var calOther=false, otherSup=[], otherUnsub=null;
+function calList(){ return calOther?otherSup:supports; }
+function otherStaffOrder(){
+  var m={};
+  otherSup.forEach(function(s){ if(s.type==='team') return;
+    (s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[])).forEach(function(n){ if(n) m[n]=1; }); });
+  return Object.keys(m).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+}
+function canSeeOtherCal(){ return window.currentDept==='both'||(window.HOME_APPS||{}).cs===true; }
+function paintCalTeamSw(){
+  var sw=document.getElementById('cal-team-sw'); if(!sw) return;
+  var on=currentPage==='support'&&canSeeOtherCal();
+  sw.style.display=on?'inline-flex':'none';
+  if(!on&&calOther){ calOther=false; applyCalOther(); }
+  var shown=calOther?(getTeam()==='cs'?'fs':'cs'):getTeam();
+  sw.querySelectorAll('.btn').forEach(function(b){ b.classList.toggle('active-filter',b.dataset.t===shown); });
+}
+function applyCalOther(){
+  var row=document.querySelector('#cal-toolbar-wrap > div'); if(row) row.style.display=calOther?'none':'flex';
+  var st=document.getElementById('sup-stat-card'); if(st) st.style.display=calOther?'none':'';
+  var mm=document.getElementById('month-mode-btns'); if(mm) mm.style.display=(!calOther&&calView==='month')?'flex':'none';
+}
+window.setCalTeam=function(t){
+  var want=t!==getTeam();
+  if(want===calOther) return;
+  calOther=want;
+  if(calOther&&!otherUnsub){
+    var col=(getTeam()==='cs'?'':'cs_')+'supports';
+    otherUnsub=onSnapshot(collection(db,col),function(snap){
+      otherSup=snap.docs.map(function(d){ return Object.assign({id:d.id,_other:true},sanitize(d.data())); });
+      if(currentPage==='support'&&calOther) renderCalendar();
+    },function(e){ console.warn('상대 팀 일정',e.code); showToast('상대 팀 일정을 불러오지 못했어요.'); });
+  }
+  applyCalOther(); paintCalTeamSw(); renderCalendar();
+};
 function filterSupports(){
+  if(calOther) return otherSup;
   if(!staffFilter) return supports;
   return supports.filter(function(s){
     if(s.type==='team') return true;
@@ -1367,7 +1484,7 @@ function renderWeekView(){
   }
   var todayStr=localDateStr(today);
   var filtered=filterSupports();
-  var staffOrder=STAFF_ORDER;
+  var staffOrder=calOther?otherStaffOrder():STAFF_ORDER;
   var dayLabels=['월','화','수','목','금','토','일'];
 
   // 팀 공지 행
@@ -1390,7 +1507,7 @@ function renderWeekView(){
       var start=s.date.slice(0,10),end=s.dateEnd?s.dateEnd.slice(0,10):start;
       return dStr>=start&&dStr<=end;
     });
-    html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="background:'+(isToday?'#fffdf0':'#FFFDF5')+';" onclick="openTypeSelectWithStaff(\''+dStr+'\',\'\')">'+
+    html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="background:'+(isToday?'#fffdf0':'#FFFDF5')+';"'+(calOther?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\'\')"')+'>'+
       teamItems.map(function(s){
         return '<div class="week-event" onclick="event.stopPropagation();openCalPopupSingle(\''+s.id+'\')" style="cursor:pointer;background:#FFECEC;color:#A32D2D;font-weight:700;font-size:11px;display:flex;align-items:center;gap:2px;">'+
           '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">'+s.bizName+'</span>'+
@@ -1430,7 +1547,7 @@ function renderWeekView(){
       } else if(getHoliday(dStr)||dow===0){
         cellBg='background:#FDF2F2;';
       }
-      html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="'+cellBg+'" onclick="openTypeSelectWithStaff(\''+dStr+'\',\''+staff+'\')" >'+
+      html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="'+cellBg+'"'+(calOther?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\''+staff+'\')"')+'>'+
         items.map(function(s){
           var isPersonal=s.type==='personal';
           var borderColor=getStaffBorderColor(staff);
@@ -1488,7 +1605,8 @@ function supItemHtml(s,dateKey){
   var mealStr=s.meals&&s.meals.length?s.meals.join('/'):'';
   var dateStr=s.date||'';
   if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+s.dateEnd);
-  var c=contracts.find(function(x){ return x.name===s.bizName; });
+  var ro=!!s._other;   // 상대 팀 일정: 보기만
+  var c=ro?null:contracts.find(function(x){ return x.name===s.bizName; });
   var cid=(c&&(!s.type||s.type==='support'))?c.id:'';
   var isPersonal=s.type==='personal',isTeam=s.type==='team';
   return '<div class="cal-sup-item">'+
@@ -1502,25 +1620,27 @@ function supItemHtml(s,dateKey){
         (mealStr?'<span class="badge-cat">'+mealStr+'</span>':'')+
       '</div>'+
       '<div style="font-size:12px;color:#888;margin-bottom:4px;">📅 '+dateStr+'</div>'+
+      (s.driver?'<div style="font-size:12px;color:#888;margin-bottom:4px;">🚚 '+escHtml(s.driver)+'</div>':'')+
       (s.content?'<div style="font-size:12px;color:#555;background:#f5f5f3;padding:6px 8px;border-radius:6px;">'+s.content+'</div>':'')+
     '</div>'+
-    '<div style="display:flex;gap:4px;flex-shrink:0;">'+
+    (ro?'':'<div style="display:flex;gap:4px;flex-shrink:0;">'+
      (isPersonal?'<button class="btn sm" onclick="editPersonal(\''+s.id+'\')"><i class="ti ti-edit"></i></button>':'')+
       (isTeam?'<button class="btn sm" onclick="editTeam(\''+s.id+'\')"><i class="ti ti-edit"></i></button>':'')+
       (!isTeam&&!isPersonal?'<button class="btn sm" onclick="closeCalPopup();editSupport(\''+s.id+'\')"><i class="ti ti-edit"></i></button>':'')+
       '<button class="btn sm danger" onclick="delSupportFromPopup(\''+s.id+'\')"><i class="ti ti-trash"></i></button>'+
-    '</div></div>';
+    '</div>')+'</div>';
 }
 
 window.openCalPopup=function(dateKey){
   
   var items=[],ids={};
-  supports.forEach(function(s){
+  calList().forEach(function(s){
     if(!s.date||ids[s.id]) return;
     var start=s.date.slice(0,10),end=(s.dateEnd&&s.dateEnd.trim())?s.dateEnd.slice(0,10):start;
     if(dateKey>=start&&dateKey<=end){ ids[s.id]=true; items.push(s); }
   });
   if(!items.length){
+    if(calOther) return;
     pushModalState();
     openTypeSelect(dateKey);
     return;
@@ -1528,18 +1648,18 @@ window.openCalPopup=function(dateKey){
   var popup=getOrCreatePopup();
   document.getElementById('cal-popup-title').textContent=dateKey+' 일정 ('+items.length+'건)';
   document.getElementById('cal-popup-body').innerHTML=
-    '<div style="padding:8px 0 12px;">'+
+    (calOther?'':'<div style="padding:8px 0 12px;">'+
       '<button class="btn primary sm" onclick="closeCalPopup();openTypeSelect(\''+dateKey+'\')">'+
         '<i class="ti ti-plus"></i> 이 날짜에 등록'+
       '</button>'+
-    '</div>'+
+    '</div>')+
     items.map(function(s){ return supItemHtml(s,dateKey); }).join('');
   popup.classList.add('open');
   pushModalState();
 };
 
 window.openCalPopupSingle=function(supportId){
-  var s=supports.find(function(x){ return x.id===supportId; });
+  var s=calList().find(function(x){ return x.id===supportId; });
   if(!s) return;
   var popup=getOrCreatePopup();
   document.getElementById('cal-popup-title').textContent=s.bizName+' 일정';
@@ -1666,6 +1786,16 @@ window.selectSS=function(name){
   }
   document.getElementById('ss-dropdown').classList.remove('open');
   var c=contracts.find(function(x){ return x.name===name; });
+  var drvW=document.getElementById('sup-driver-wrap');
+  if(getTeam()==='cs'){
+    // CS: 사업장의 배송기사를 기본으로 채움 (그날만 다르면 여기서 고침)
+    if(drvW) drvW.style.display=name?'':'none';
+    var dv=document.getElementById('sup-driver');
+    if(dv) dv.value=c&&c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(n){ return n.name+(n.phone?' '+n.phone:''); }).join(', '):'';
+    var ne=document.getElementById('sup-nutri-info'); if(ne) ne.style.display='none';
+    return;
+  }
+  if(drvW) drvW.style.display='none';
   var nutriEl=document.getElementById('sup-nutri-info');
   if(nutriEl){
     if(c&&c.nutritionists&&c.nutritionists.length){ nutriEl.textContent='담당영양사: '+c.nutritionists.map(function(n){ return n.name; }).join(', '); nutriEl.style.display='block'; }
@@ -1686,6 +1816,8 @@ window.openSupportModal=function(){
   var smWrap=document.getElementById('special-menu-wrap'); if(smWrap) smWrap.style.display='none';
   var smInput=document.getElementById('sup-special-menu'); if(smInput) smInput.value='';
   var nutriEl=document.getElementById('sup-nutri-info'); if(nutriEl) nutriEl.style.display='none';
+  var drvW=document.getElementById('sup-driver-wrap'); if(drvW) drvW.style.display='none';
+  var drvI=document.getElementById('sup-driver'); if(drvI) drvI.value='';
   resetMealChips(); resetStaffChips();
   supStepsReset(false);
   document.getElementById('sup-submit-btn').innerHTML='<i class="ti ti-check"></i> 등록';
@@ -1707,6 +1839,7 @@ window.submitSupport=async function(){
   if(!meals.length){ showToast('끼니를 선택해주세요.'); return; }
   if(!staffNames.length){ showToast('지원자를 선택해주세요.'); return; }
   var data={type:'support',bizName:biz,date:date,dateEnd:dateEnd,timeStart:'',timeEnd:'',meals:meals,staffName:staffNames.join(', '),staffNames:staffNames,category:cat,content:content};
+  if(getTeam()==='cs'){ var dv=document.getElementById('sup-driver'); data.driver=dv?dv.value.trim():''; }
   try{
     if(editingSupportId){ await updateSupport(editingSupportId,data); editingSupportId=null; showToast('수정되었습니다.'); }
     else{ await addSupport(data); showToast('등록되었습니다.'); }
@@ -1736,6 +1869,7 @@ window.editSupport=function(id){
   }
   setSelectedMeals(s.meals||[]);
   setSelectedStaff(s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[]));
+  if(getTeam()==='cs'&&s.driver!=null){ var dv=document.getElementById('sup-driver'); if(dv) dv.value=s.driver; }
   document.getElementById('sup-modal-title').textContent='운영지원 수정';
   document.getElementById('sup-submit-btn').innerHTML='<i class="ti ti-check"></i> 수정 저장';
   document.getElementById('sup-modal').classList.add('open');
@@ -1764,7 +1898,7 @@ function bizCard(c){
   var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
   var isUrgent=s==='urgent';
   return '<div class="biz-card'+(isUrgent?' urgent-card':'')+'" onclick="goDetail(\''+c.id+'\')">' +
-    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</div>'+
+    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</div>'+
     '<div class="biz-info">'+
       '<div class="biz-info-row"><i class="ti ti-map-pin"></i><span>'+(c.addr||'-')+'</span></div>'+
       (currentBizTab==='team'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':'')+(c.resp?'<div class="biz-info-row"><i class="ti ti-user-check"></i><span>'+c.resp+'</span></div>':''):'')+
@@ -1800,6 +1934,23 @@ window.renderBizTab=function(){
     if(c.nutritionists&&c.nutritionists.some(function(nt){ return (nt.name||'').toLowerCase().includes(q); })) return true;
     return false;
   });
+  if(getTeam()==='cs'&&(currentBizTab==='team'||currentBizTab==='resp')){
+    // CS: 팀 구분 없이 '전체' 한 목록 / '책임별'은 등록된 책임자 이름대로 묶음
+    if(currentBizTab==='team'){
+      var all=filtered.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
+      el.innerHTML='<div class="resp-layout">'+all.map(bizCard).join('')+'</div>';
+      return;
+    }
+    var groups={}; filtered.forEach(function(c){ var r=c.resp||''; (groups[r]=groups[r]||[]).push(c); });
+    var keys=Object.keys(groups).filter(function(k){ return k; }).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+    if(groups['']) keys.push('');
+    var cols=['blue','green','amber'];
+    el.innerHTML='<div class="resp-layout">'+keys.map(function(r,i){
+      var rid='crb'+i, list=groups[r].sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
+      return '<div><div class="team-header '+cols[i%3]+'" onclick="toggleTeam(\''+rid+'\')"><i class="ti ti-user"></i> '+(r||'미지정')+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&list.length?' open':'')+'" id="'+rid+'">'+list.map(bizCard).join('')+'</div></div>';
+    }).join('')+'</div>';
+    return;
+  }
   if(currentBizTab==='team'){
     var t1=filtered.filter(function(c){ return c.team===1; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
     var t2=filtered.filter(function(c){ return c.team===2; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
@@ -1970,7 +2121,7 @@ window.openAddModal=function(){
   });
   var hint=document.getElementById('hist-readonly-hint'); if(hint) hint.remove();
   setContacts([{name:'',phone:'',tel:''}]);
-  setMeals(null); setNutritionists([]);
+  setMeals(null); setNutritionists([]); setCsMeals(null);
   switchModalTab('basic');
   document.getElementById('tab-hist-btn').style.display='none';
   document.getElementById('modal-overlay').classList.add('open');
@@ -1994,7 +2145,7 @@ window.openEditModal=function(id){
   document.getElementById('f-note').value=c.note||'';
   if(c.contacts&&c.contacts.length) setContacts(c.contacts);
   else setContacts([{name:c.contactName||'',phone:c.contactPhone||'',tel:c.tel||''}]);
-  setMeals(c.meals); setNutritionists(c.nutritionists||[]);
+  setMeals(c.meals); setNutritionists(c.nutritionists||[]); setCsMeals(c.csMeals);
   switchModalTab('basic');
   document.getElementById('tab-hist-btn').style.display='inline-block';
   // 히스토리 있으면 계약기간/단가 readonly
@@ -2039,6 +2190,10 @@ window.saveContract=async function(){
     } catch(e){}
   }
   var data={name:name,addr:addr,contacts:contacts,contactName:contacts.length?contacts[0].name:'',contactPhone:contacts.length?contacts[0].phone:'',tel:contacts.length?contacts[0].tel:'',team:parseInt(document.getElementById('f-team').value)||1,resp:document.getElementById('f-resp').value,startDate:document.getElementById('f-startDate').value,endDate:endDate,price:parseInt(document.getElementById('f-price').value)||0,priceType:document.getElementById('f-priceType').value,meals:meals,avgMeals:parseInt(document.getElementById('f-avgMeals').value)||0,autoRenew:true,note:document.getElementById('f-note').value.trim(),lat:lat,lng:lng,nutritionists:getNutritionists()};
+  if(getTeam()==='cs'){
+    data.csMeals=getCsMeals();
+    data.avgMeals=Object.keys(data.csMeals).reduce(function(t,k){ return t+(data.csMeals[k].n||0); },0);
+  }
   stampEdit(data);
   try{
     if(editingId){
