@@ -1246,16 +1246,16 @@ if('serviceWorker' in navigator){
       <div class="sf-step"><div class="sf-sl"><span class="sf-sn">1</span>소속 *</div><div class="sup-form-group" style="margin:0;"><select id="sf-group" onchange="pickStaffGroup(this.value)"></select></div></div>
       <div class="sf-step"><div class="sf-sl"><span class="sf-sn">2</span>부여할 권한 * <small>여러 개 선택</small></div>
         <div class="sf-perms">
-          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> <span class="team-lbl">FS</span> 사업장 관리</label>
+          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> FS 사업장 관리</label>
+          <label class="sf-perm"><input type="checkbox" id="sf-app-cs" onchange="toggleStaffPerm('cs')"> CS 사업장 관리</label>
                     <label class="sf-perm"><input type="checkbox" id="sf-app-car" onchange="toggleStaffPerm('car')"> 차량 예약</label>
           <label class="sf-perm"><input type="checkbox" id="sf-app-hyg" onchange="toggleStaffPerm('hyg')"> 위생점검</label>
           <label class="sf-perm"><input type="checkbox" id="sf-admin" onchange="toggleStaffPerm('admin')"> 관리자</label>
-          <label class="sf-perm" id="sf-both-wrap"><input type="checkbox" id="sf-both" onchange="toggleStaffPerm('both')"> FS·CS 둘 다</label>
         </div>
         <div class="sf-perm-hint" id="sf-perm-hint"></div>
       </div>
       <div class="sf-step sf-fsset" id="sf-fsset">
-        <div class="sf-sl"><span class="sf-sn sub">+</span><span class="team-lbl">FS</span> 앱 설정 <small><span class="team-lbl">FS</span> 사업장 관리를 고르면 나타나요</small></div>
+        <div class="sf-sl"><span class="sf-sn sub">+</span>FS 앱 설정 <small>FS 사업장 관리를 고르면 나타나요</small></div>
         <div class="sf-grid">
           <div class="sup-form-group"><label>담당 팀 <span class="sf-opt">(선택)</span></label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
           <div class="sup-form-group" id="sf-lead-wrap" style="justify-content:flex-end;"><label class="sf-inline"><input type="checkbox" id="sf-lead"> 팀장</label></div>
