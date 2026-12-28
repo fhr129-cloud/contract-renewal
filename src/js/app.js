@@ -310,13 +310,21 @@ function priceHistLabel(r) {
 }
 
 // ── 담당자 ──────────────────────────
+function contactRowHtml(ct){
+  ct=ct||{};
+  function v(x){ return String(x||'').replace(/"/g,'&quot;'); }
+  return '<div class="ct-f">'+
+      '<input type="text" placeholder="이름 · 직책" class="contact-name" value="'+v(ct.name)+'">'+
+      '<input type="text" placeholder="연락처" class="contact-phone" value="'+v(ct.phone)+'" oninput="formatPhone(this)">'+
+      '<input type="text" placeholder="대표번호" class="contact-tel" value="'+v(ct.tel)+'" oninput="formatPhone(this)">'+
+      '<input type="email" placeholder="이메일" class="contact-email" value="'+v(ct.email)+'">'+
+    '</div>'+
+    '<button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>';
+}
 window.addContactRow = function() {
   var wrap=document.getElementById('contact-rows'); if(!wrap) return;
   var div=document.createElement('div'); div.className='contact-row';
-  div.innerHTML='<input type="text" placeholder="이름 · 직책" class="contact-name">'+
-    '<input type="text" placeholder="연락처" class="contact-phone" oninput="formatPhone(this)">'+
-    '<input type="text" placeholder="대표번호" class="contact-tel" oninput="formatPhone(this)">'+
-    '<button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>';
+  div.innerHTML=contactRowHtml();
   wrap.appendChild(div);
 };
 window.removeContactRow = function(btn) {
@@ -327,19 +335,17 @@ function getContacts() {
   var rows=document.querySelectorAll('#contact-rows .contact-row'),r=[];
   rows.forEach(function(row){
     var n=row.querySelector('.contact-name').value.trim(),p=row.querySelector('.contact-phone').value.trim(),t=row.querySelector('.contact-tel').value.trim();
-    if(n||p) r.push({name:n,phone:p,tel:t});
+    var em=row.querySelector('.contact-email'); em=em?em.value.trim():'';
+    if(n||p||em) r.push({name:n,phone:p,tel:t,email:em});
   }); return r;
 }
 function setContacts(contacts) {
   var wrap=document.getElementById('contact-rows'); if(!wrap) return;
   wrap.innerHTML='';
-  var list=contacts&&contacts.length?contacts:[{name:'',phone:'',tel:''}];
+  var list=contacts&&contacts.length?contacts:[{name:'',phone:'',tel:'',email:''}];
   list.forEach(function(ct){
     var div=document.createElement('div'); div.className='contact-row';
-    div.innerHTML='<input type="text" placeholder="이름 · 직책" class="contact-name" value="'+(ct.name||'')+'">'+
-      '<input type="text" placeholder="연락처" class="contact-phone" value="'+(ct.phone||'')+'" oninput="formatPhone(this)">'+
-      '<input type="text" placeholder="대표번호" class="contact-tel" value="'+(ct.tel||'')+'" oninput="formatPhone(this)">'+
-      '<button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>';
+    div.innerHTML=contactRowHtml(ct);
     wrap.appendChild(div);
   });
 }
@@ -1234,7 +1240,7 @@ function renderDetail(c) {
   document.getElementById('detail-title').textContent=c.name;
   var contactHtml='';
   function fmtPhone(p){ return p?'<a href="tel:'+p.replace(/[^0-9]/g,'')+'" style="color:inherit;text-decoration:none;">'+p+'</a>':''; }
-  if(c.contacts&&c.contacts.length) contactHtml=c.contacts.map(function(ct){ return '<div>'+(ct.name||'')+(ct.phone?' · '+fmtPhone(ct.phone):'')+(ct.tel?' · '+fmtPhone(ct.tel):'')+'</div>'; }).join('');
+  if(c.contacts&&c.contacts.length) contactHtml=c.contacts.map(function(ct){ return '<div>'+(ct.name||'')+(ct.phone?' · '+fmtPhone(ct.phone):'')+(ct.tel?' · '+fmtPhone(ct.tel):'')+(ct.email?' · <a href="mailto:'+escHtml(ct.email)+'" style="color:#185FA5;">'+escHtml(ct.email)+'</a>':'')+'</div>'; }).join('');
   else contactHtml=(c.contactName||'-')+(c.contactPhone?' · '+fmtPhone(c.contactPhone):'')+(c.tel?' · '+fmtPhone(c.tel):'');
   var h=historyData.find(function(x){ return x.contractId===c.id; });
   var histHtml=h&&h.records&&h.records.length?h.records.map(function(r,i){
