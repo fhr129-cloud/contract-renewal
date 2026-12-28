@@ -373,6 +373,15 @@ span.rg2-pill{cursor:default;}
 .toolbar input{padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;background:#fff;font-family:inherit;min-width:180px;}
   input.sx-search{flex:1;min-width:0;width:100%;height:40px;box-sizing:border-box;padding:0 12px;border:.5px solid #ccc;border-radius:10px;font-size:14px;background:#fff;font-family:inherit;color:#1a1a18;}
 .btn.sx-btn{height:40px;padding:0 14px;border-radius:10px;flex-shrink:0;font-size:14px;}
+#cal-team-sw .btn{width:42px;justify-content:center;font-weight:600;}
+#cal-team-sw .btn:first-child{border-radius:8px 0 0 8px;}
+#cal-team-sw .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px;}
+.cs-meal-box{border:.5px solid #ddd;border-radius:10px;padding:6px 12px;}
+.cs-mr{display:grid;grid-template-columns:64px 1fr 1fr;gap:8px;align-items:center;padding:4px 0;}
+.cs-mc{display:flex;align-items:center;gap:6px;font-size:13px !important;color:#1a1a18 !important;font-weight:400 !important;white-space:nowrap;cursor:pointer;margin:0 !important;}
+.cs-mr input.cs-n,.cs-mr input.cs-t{width:100%;min-width:0;box-sizing:border-box;height:34px;padding:0 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;font-family:inherit;background:#fff;}
+.cs-mr input:disabled{background:#f5f5f3;color:#bbb;}
+.cs-mc input[type=checkbox]{width:16px !important;height:16px;padding:0 !important;margin:0;flex-shrink:0;accent-color:#185FA5;}
 .card{background:#fff;border:.5px solid #e8e8e4;border-radius:12px;overflow:hidden;margin-bottom:12px;}
 .card-header{padding:14px 16px;border-bottom:.5px solid #e8e8e4;display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .card-title{font-size:14px;font-weight:500;display:flex;align-items:center;gap:6px;white-space:nowrap;}
@@ -643,6 +652,7 @@ body{overflow-x:clip;}
   <div style="position:absolute;top:20px;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-sizing:border-box;">
         <div id="home-welcome" style="font-size:13px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></div>
         <div style="display:flex;align-items:center;gap:8px;">
+           <select id="team-switch" onchange="switchTeam(this.value)" style="display:none;padding:5px 8px;border:.5px solid #B5D4F4;border-radius:8px;background:#F5F9FD;color:#185FA5;font-size:12px;font-weight:600;font-family:inherit;"><option value="fs">FS팀</option><option value="cs">CS팀</option></select>
            <div id="install-home-btn" onclick="doInstall()" style="display:none;align-items:center;gap:4px;font-size:12px;color:#185FA5;cursor:pointer;padding:6px 10px;border-radius:8px;background:#E6F1FB;border:.5px solid #B5D4F4;font-weight:500;white-space:nowrap;">
         <i class="ti ti-download" style="font-size:14px;"></i> 앱 설치
       </div>
@@ -667,8 +677,8 @@ body{overflow-x:clip;}
     </div>
     <div class="home-btn amber" onclick="goPage('businesses')">
       <i class="ti ti-building"></i>
-      <div class="lbl">FS 사업장 현황</div>
-      <div class="desc">팀별 · 책임별 · 지도</div>
+      <div class="lbl" id="home-biz-lbl">FS 사업장 현황</div>
+      <div class="desc" id="home-biz-desc">팀별 · 책임별 · 지도</div>
     </div>
     <div class="home-btn red" onclick="goPage('admin')">
       <i class="ti ti-settings"></i>
@@ -692,6 +702,7 @@ body{overflow-x:clip;}
   <div class="top-bar">
     <button class="back-btn" onclick="goHome()"><i class="ti ti-arrow-left"></i> 홈</button>
     <h2 id="page-title"></h2>
+    <div id="cal-team-sw" style="display:none;gap:0;margin-left:8px;"><button class="btn sm" data-t="fs" onclick="setCalTeam('fs')">FS</button><button class="btn sm" data-t="cs" onclick="setCalTeam('cs')">CS</button></div>
     <div class="top-actions" id="top-actions"></div>
   </div>
 
@@ -803,8 +814,16 @@ body{overflow-x:clip;}
         <label class="ha-row"><span>차량 예약</span><input type="checkbox" id="ha-car" onchange="toggleHomeApp('car',this.checked)"></label>
         <label class="ha-row"><span>위생점검</span><input type="checkbox" id="ha-hyg" onchange="toggleHomeApp('hyg',this.checked)"></label>
       </div>
+      <div class="card staff-card">
+        <div style="font-size:15px;font-weight:600;margin-bottom:6px;">CS팀</div>
+        <label class="ha-row"><span>운영지원에서 FS·CS 일정 서로 보기</span><input type="checkbox" id="ha-cs" onchange="toggleHomeApp('cs',this.checked)"></label>
+      </div>
     </div>
     <div id="admin-contracts">
+    <div class="card" id="cs-import-card" style="display:none;margin-bottom:12px;padding:14px 16px;align-items:center;gap:10px;">
+      <span style="flex:1;font-size:14px;font-weight:600;">CS 사업장 이름 <span id="cs-import-n"></span>곳 등록</span>
+      <button class="btn primary sm" onclick="importCsNames()">등록</button>
+    </div>
     <div class="toolbar">
             <input type="text" id="admin-search" class="sx-search" placeholder="사업장명 검색..." oninput="window.renderAdmin()">
       <span id="admin-count" class="count-badge"></span>
@@ -974,6 +993,10 @@ body{overflow-x:clip;}
         </div>
         <div id="sup-nutri-info" style="display:none;font-size:11px;color:#185FA5;margin-top:6px;padding:5px 10px;background:#E6F1FB;border-radius:6px;"></div>
       </div>
+      <div class="sup-form-group" id="sup-driver-wrap" style="display:none;">
+        <label>배송기사</label>
+        <input type="text" id="sup-driver" placeholder="이름 · 연락처">
+      </div>
       <div id="sup-step-date" style="display:none;">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div class="sup-form-group">
@@ -1057,7 +1080,7 @@ body{overflow-x:clip;}
           <div class="form-group"><label>사업장명 *</label><input type="text" id="f-name"></div>
           <div class="form-group"><label>소재지</label><input type="text" id="f-addr"></div>
           <div class="form-group full">
-            <label>담당 영양사 <button type="button" class="btn sm" onclick="addNutriRow()" style="margin-left:8px;"><i class="ti ti-plus"></i> 추가</button></label>
+            <label><span id="lbl-nutri">담당 영양사</span> <button type="button" class="btn sm" onclick="addNutriRow()" style="margin-left:8px;"><i class="ti ti-plus"></i> 추가</button></label>
             <div id="nutritionist-rows">
               <div class="nutri-row" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
                 <input type="text" placeholder="이름 · 직책" class="nutri-name" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">
@@ -1093,8 +1116,17 @@ body{overflow-x:clip;}
               <option value="fixed">월 고정금액</option>
             </select>
           </div>
-          <div class="form-group"><label>월평균식수</label><input type="number" id="f-avgMeals"></div>
-          <div class="form-group full">
+          <div class="form-group" id="fg-avg"><label>월평균식수</label><input type="number" id="f-avgMeals"></div>
+          <div class="form-group full" id="cs-meal-group" style="display:none;">
+            <label>식수 · 도착시간</label>
+            <div class="cs-meal-box">
+              <div class="cs-mr" data-m="조"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 조식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled></div>
+              <div class="cs-mr" data-m="중"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 중식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled></div>
+              <div class="cs-mr" data-m="석"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 석식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled></div>
+              <div class="cs-mr" data-m="야"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 야식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled></div>
+            </div>
+          </div>
+          <div class="form-group full" id="fg-meals">
             <label>운영끼니 <span style="font-size:10px;color:#aaa;font-weight:400;">(끼니를 선택하면 시간을 설정할 수 있어요)</span></label>
             <div class="meal-select-wrap">
               <div class="meal-day-section">
@@ -1204,7 +1236,7 @@ if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(function(e){ console.warn('sw',e); });
 }
 </script>
-<script type="module" src="./src/js/app.js?v=20261013e"></script>
+<script type="module" src="./src/js/app.js?v=20261221a"></script>
 
 <!-- 직원 추가/수정 -->
 <div id="staff-modal" class="sup-modal">
@@ -1214,15 +1246,16 @@ if('serviceWorker' in navigator){
       <div class="sf-step"><div class="sf-sl"><span class="sf-sn">1</span>소속 *</div><div class="sup-form-group" style="margin:0;"><select id="sf-group" onchange="pickStaffGroup(this.value)"></select></div></div>
       <div class="sf-step"><div class="sf-sl"><span class="sf-sn">2</span>부여할 권한 * <small>여러 개 선택</small></div>
         <div class="sf-perms">
-          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> FS 사업장 관리</label>
+          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> <span class="team-lbl">FS</span> 사업장 관리</label>
                     <label class="sf-perm"><input type="checkbox" id="sf-app-car" onchange="toggleStaffPerm('car')"> 차량 예약</label>
           <label class="sf-perm"><input type="checkbox" id="sf-app-hyg" onchange="toggleStaffPerm('hyg')"> 위생점검</label>
           <label class="sf-perm"><input type="checkbox" id="sf-admin" onchange="toggleStaffPerm('admin')"> 관리자</label>
+          <label class="sf-perm" id="sf-both-wrap"><input type="checkbox" id="sf-both" onchange="toggleStaffPerm('both')"> FS·CS 둘 다</label>
         </div>
         <div class="sf-perm-hint" id="sf-perm-hint"></div>
       </div>
       <div class="sf-step sf-fsset" id="sf-fsset">
-        <div class="sf-sl"><span class="sf-sn sub">+</span>FS 앱 설정 <small>FS 사업장 관리를 고르면 나타나요</small></div>
+        <div class="sf-sl"><span class="sf-sn sub">+</span><span class="team-lbl">FS</span> 앱 설정 <small><span class="team-lbl">FS</span> 사업장 관리를 고르면 나타나요</small></div>
         <div class="sf-grid">
           <div class="sup-form-group"><label>담당 팀 <span class="sf-opt">(선택)</span></label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
           <div class="sup-form-group" id="sf-lead-wrap" style="justify-content:flex-end;"><label class="sf-inline"><input type="checkbox" id="sf-lead"> 팀장</label></div>
