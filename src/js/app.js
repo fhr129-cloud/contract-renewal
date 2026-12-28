@@ -243,26 +243,26 @@ function setMeals(meals) {
     });
   }
 }
-// ── CS: 끼니별 식수 · 도착시간 { 중:{n:240,t:'11:20'}, … } ──
+// ── CS: 끼니별 식수 · 배식시간 { 중:{n:240,t:'11:30',e:'13:00'}, … } ──
 var CS_MEALS=[['조','조식'],['중','중식'],['석','석식'],['야','야식']];
 window.csMealToggle=function(cb){
   var row=cb.closest('.cs-mr'); if(!row) return;
-  row.querySelectorAll('.cs-n,.cs-t').forEach(function(i){ i.disabled=!cb.checked; if(!cb.checked) i.value=''; });
+  row.querySelectorAll('.cs-n,.cs-t,.cs-e').forEach(function(i){ i.disabled=!cb.checked; if(!cb.checked) i.value=''; });
 };
 function setCsMeals(v){
   v=v||{};
   document.querySelectorAll('#cs-meal-group .cs-mr').forEach(function(row){
     var m=v[row.dataset.m], cb=row.querySelector('input[type=checkbox]');
     cb.checked=!!m;
-    row.querySelector('.cs-n').value=m&&m.n?m.n:''; row.querySelector('.cs-t').value=m&&m.t?m.t:'';
-    row.querySelectorAll('.cs-n,.cs-t').forEach(function(i){ i.disabled=!m; });
+    row.querySelector('.cs-n').value=m&&m.n?m.n:''; row.querySelector('.cs-t').value=m&&m.t?m.t:''; row.querySelector('.cs-e').value=m&&m.e?m.e:'';
+    row.querySelectorAll('.cs-n,.cs-t,.cs-e').forEach(function(i){ i.disabled=!m; });
   });
 }
 function getCsMeals(){
   var r={};
   document.querySelectorAll('#cs-meal-group .cs-mr').forEach(function(row){
     if(!row.querySelector('input[type=checkbox]').checked) return;
-    r[row.dataset.m]={ n:parseInt(row.querySelector('.cs-n').value)||0, t:row.querySelector('.cs-t').value||'' };
+    r[row.dataset.m]={ n:parseInt(row.querySelector('.cs-n').value)||0, t:row.querySelector('.cs-t').value||'', e:row.querySelector('.cs-e').value||'' };
   });
   return r;
 }
@@ -270,7 +270,7 @@ function csMealsText(v,key){
   var p=[]; v=v||{};
   CS_MEALS.forEach(function(m){ var x=v[m[0]]; if(!x) return;
     if(key==='n'&&x.n) p.push(m[1]+' '+Number(x.n).toLocaleString());
-    if(key==='t'&&x.t) p.push(m[1]+' '+x.t);
+    if(key==='t'&&x.t) p.push(m[1]+' '+x.t+(x.e?'~'+x.e:''));
   });
   return p.length?p.join(' · '):'-';
 }
@@ -1024,7 +1024,7 @@ function applyTeamUI(){
   [].forEach.call(document.querySelectorAll('.team-lbl'), function(e){ e.textContent=T; });
   var sw=document.getElementById('team-switch');
   if(sw){ sw.style.display=window.currentDept==='both'?'':'none'; sw.value=getTeam(); }
-  // CS는 이동급식: 영양사 → 배송기사, 운영끼니 → 식수·도착시간
+  // CS는 이동급식: 영양사 → 배송기사, 운영끼니 → 식수·배식시간
   var cs=getTeam()==='cs';
   var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
   var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 · 배송기사 검색...':'사업장명 · 영양사명 검색...';
@@ -1037,6 +1037,7 @@ function applyTeamUI(){
   window.STAFF_RESP_FILTER=cs?function(){ return true; }:null;
   var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
   var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
+  var fr=document.getElementById('fg-resp'); if(fr) fr.style.gridColumn=cs?'1/-1':'';   // CS는 팀 칸이 없어서 담당을 한 줄로 → 시작일·종료일이 같은 줄
 }
 // CS 사업장 이름 한 번에 등록 (CS 사업장이 하나도 없을 때만 관리자 화면에 나타남)
 var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장", "엔코스2공장", "아토텍코리아", "장원에스알", "㈜영재모터스", "나노테크미쿠니", "투원포장(서브원內)", "판토스(서브원內)", "컴투게더(서브원內)", "에쓰씨엠 컴퍼니(서브원內)", "이루케미칼(서브원內)", "럭키로지스(서브원內)", "오피스디포", "CJ대한통운", "맥서브(고렴)", "알앤알(고렴)", "코스맥스(고렴)", "발렉스코리아(2공장)", "(오산)삼천리 모터스 (동탄BMW서비스센터)", "인테그리스 코리아", "쥴릭파마코리아㈜", "유안에이치알", "성원시스텍", "삼성제약", "대웅바이오", "델콤", "(주)코디", "놀이터컴퍼니", "유니젯", "(주)화이트생명과학", "디인엔티(향남)", "제이디아이", "티오에스", "한국케이밸브", "신세계코스매틱", "삼원코로넷", "티오케이", "진영정기", "케이에스팩", "시디즈", "디엘(안성, 천안)", "Jy로지스", "한길설비(에이렘)", "우진로지스", "파란구슬", "안중방정환", "안중푸른학교", "현덕언더스쿨", "해피홈방정환", "서평택방정환", "평택청소년문화센터", "세인트폴프랩동탄", "화성고", "삼괴고", "두레자연고", "발안바이오과학고", "동탄국제고", "평택고", "신한고", "병점고", "현화고", "뽀득화성센터"];
@@ -1273,7 +1274,7 @@ function renderDetail(c) {
     '<div class="detail-row"><span class="detail-label">계약단가</span><span class="detail-val">'+priceLabel(c)+'</span></div>'+
     (getTeam()==='cs'?
       '<div class="detail-row"><span class="detail-label">식수</span><span class="detail-val">'+csMealsText(c.csMeals,'n')+'</span></div>'+
-      '<div class="detail-row"><span class="detail-label">도착시간</span><span class="detail-val">'+csMealsText(c.csMeals,'t')+'</span></div>'
+      '<div class="detail-row"><span class="detail-label">배식시간</span><span class="detail-val">'+csMealsText(c.csMeals,'t')+'</span></div>'
     :
       '<div class="detail-row"><span class="detail-label">월평균식수</span><span class="detail-val">'+(c.avgMeals?Number(c.avgMeals).toLocaleString()+'식':'-')+'</span></div>'+
       '<div class="detail-row"><span class="detail-label">운영끼니</span><span class="detail-val" style="white-space:pre-line;">'+mealsDisplay(c.meals)+'</span></div>')+
@@ -2119,7 +2120,7 @@ window.renderAdmin=function(){
   tbody.innerHTML=rows.map(function(c){
     var s=calcStatus(c),d=dDiff(c.endDate);
     return '<tr onclick="openEditModal(\''+c.id+'\')" style="'+(c.terminated?'opacity:0.5;':'')+'">' +
-      '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
+      '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
       '<td style="font-weight:500;">'+c.name+'</td>'+
       '<td>'+fmtDate(c.endDate)+'</td>'+
       '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated?'-':dDayLabel(d))+'</td>'+
