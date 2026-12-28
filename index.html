@@ -226,7 +226,8 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0f0ee;color:#1a1a18;min-
 .meal-chip input{display:none;}
 .meal-chip.checked{background:#185FA5;color:#fff;border-color:#185FA5;}
 
-.contact-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:8px;}
+.contact-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:8px;}
+.ct-f{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:8px;min-width:0;}
 .contact-row input{padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;font-family:inherit;width:100%;}
 
 .tab-bar{display:flex;gap:4px;border-bottom:.5px solid #e8e8e4;margin-bottom:16px;}
@@ -482,7 +483,8 @@ tbody tr:hover td{background:#fafaf8;cursor:pointer;}
   .hist-record{grid-template-columns:36px 1fr auto;}
   .sup-hist-row{grid-template-columns:auto 1fr auto;}
   .sup-hist-row>span:nth-child(3){display:none;}
-  .contact-row{grid-template-columns:1fr 1fr auto;}
+  .ct-f{grid-template-columns:1fr 1fr;}
+  .contact-row+.contact-row{padding-top:10px;border-top:.5px dashed #e3e3df;}
   .top-bar h2{font-size:13px;}
 }
 .empty-state{text-align:center;padding:36px;color:#aaa;font-size:13px;}
@@ -513,7 +515,8 @@ tbody tr:hover td{background:#fafaf8;cursor:pointer;}
     .stat-grid{grid-template-columns:repeat(6,1fr);}
   .stat-grid>.stat-card{grid-column:span 2;}
   .stat-grid>.stat-card:nth-child(4){grid-column:2 / span 2;}
-  .contact-row{grid-template-columns:1fr 1fr auto;}
+  .ct-f{grid-template-columns:1fr 1fr;}
+  .contact-row+.contact-row{padding-top:10px;border-top:.5px dashed #e3e3df;}
   .sup-stat-grid{grid-template-columns:repeat(3,1fr);}
 }
 @media(max-width:700px){
@@ -528,7 +531,6 @@ tbody tr:hover td{background:#fafaf8;cursor:pointer;}
   .cal-event{display:block;font-size:9px;}
   .cal-more{display:block;}
   .cal-dots{display:none;}
-  .contact-row{grid-template-columns:1fr auto;}
   
 }
 
@@ -1094,9 +1096,12 @@ body{overflow-x:clip;}
             <label>담당자 <button type="button" class="btn sm" onclick="addContactRow()" style="margin-left:8px;"><i class="ti ti-plus"></i> 추가</button></label>
             <div id="contact-rows">
               <div class="contact-row">
+                <div class="ct-f">
                 <input type="text" placeholder="이름 · 직책" class="contact-name">
                 <input type="text" placeholder="연락처" class="contact-phone" oninput="formatPhone(this)">
                 <input type="text" placeholder="대표번호" class="contact-tel" oninput="formatPhone(this)">
+                <input type="email" placeholder="이메일" class="contact-email">
+                </div>
                 <button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>
               </div>
             </div>
