@@ -947,13 +947,17 @@ function showLoginError(msg,html){ var el=document.getElementById('login-error')
 function hideLoginError(){ document.getElementById('login-error').style.display='none'; }
 window.currentUserRole='staff';
 function isAdmin(){ return window.currentUserRole==='admin'; }
+// '계약 수정' 권한 (팀장 등): 사업장 계약·히스토리 수정, 모든 일정 수정. 직원 관리·홈 설정·백업은 관리자만
+function hasEdit(){ var a=window.currentUserApps; return !!(a&&a.indexOf('edit')>=0); }
+function canEditContracts(){ return isAdmin()||hasEdit(); }
+window.canEditContracts=canEditContracts;
 window.guardSupportEdit=function(id){
   var s=supports.find(function(x){ return x.id===id; });
   if(!canEditSupport(s)){ showToast('본인 일정만 수정/삭제할 수 있어요.'); return false; }
   return true;
 };
 function canEditSupport(s){
-  if(isAdmin()) return true;
+  if(isAdmin()||hasEdit()) return true;
   if(!s) return false;
   if(s.type==='team') return true;
   var myName=window.currentUserName||'';
@@ -1147,11 +1151,13 @@ function applyState(state) {
     var titles={dashboard:'대시보드',support:'운영지원',businesses:teamLabel()+' 사업장 현황',admin:'관리자 수정'};
     document.getElementById('page-title').textContent=titles[state.page]||'';
     var actions=document.getElementById('top-actions'); actions.innerHTML='';
-        if(state.page==='admin') actions.innerHTML='<button class="btn primary" onclick="openAddModal()"><i class="ti ti-plus"></i> 추가</button><button class="btn" onclick="toggleAdminMore(this)" aria-label="더보기"><i class="ti ti-dots"></i> 더보기</button>';
+        if(state.page==='admin') actions.innerHTML='<button class="btn primary" onclick="openAddModal()"><i class="ti ti-plus"></i> 추가</button>'+(isAdmin()?'<button class="btn" onclick="toggleAdminMore(this)" aria-label="더보기"><i class="ti ti-dots"></i> 더보기</button>':'');
+    // 계약 수정 권한만 있으면 '사업장 계약' 탭만
+    ['staff','home'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=isAdmin()?'':'none'; });
     ['dashboard','support','businesses','admin'].forEach(function(p){
       var el=document.getElementById('page-'+p); if(el) el.style.display=p===state.page?'block':'none';
     });
-    if(state.page==='admin'&&!isAdmin()){ showToast('관리자만 접근할 수 있어요.'); history.replaceState({screen:'home'},'',''); applyState({screen:'home'}); return; }
+    if(state.page==='admin'&&!canEditContracts()){ showToast('계약 수정 권한이 없어요.'); history.replaceState({screen:'home'},'',''); applyState({screen:'home'}); return; }
     var pageEl=document.getElementById('page-'+state.page);
     if(pageEl){ pageEl.classList.remove('page-anim'); void pageEl.offsetWidth; pageEl.classList.add('page-anim'); }
     renderPage(state.page);
@@ -2126,7 +2132,7 @@ window.renderAdmin=function(){
 
 // ── 계약 모달
 window.openAddModal=function(){
-  if(!isAdmin()){ showToast('계약 정보는 관리자만 추가할 수 있어요.'); return; }
+  if(!canEditContracts()){ showToast('계약 수정 권한이 없어요.'); return; }
   editingId=null;
   document.getElementById('modal-title').textContent='계약 추가';
   ['f-name','f-addr','f-resp','f-startDate','f-endDate','f-price','f-avgMeals','f-note'].forEach(function(fid){
@@ -2148,7 +2154,7 @@ window.openAddModal=function(){
 };
 window.openEditModal=function(id){
   if(!id||id==='undefined') return;
-  if(!isAdmin()){ showToast('계약 정보는 관리자만 수정할 수 있어요.'); return; }
+  if(!canEditContracts()){ showToast('계약 수정 권한이 없어요.'); return; }
   var c=contracts.find(function(x){ return x.id===id; }); if(!c) return;
   editingId=id;
   document.getElementById('modal-title').textContent='계약 수정 — '+c.name;
