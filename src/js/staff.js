@@ -75,5 +75,5 @@ function renderSelects(active){
   var team=document.getElementById('f-team');
   if(team){ var cur=team.value; team.innerHTML=[1,2,3].map(function(t){ var l=teamLeadShort(t); return '<option value="'+t+'">'+t+'팀'+(l?' ('+esc(l)+')':'')+'</option>'; }).join(''); if(cur) team.value=cur; }
   var resp=document.getElementById('f-resp');
-  if(resp){ var cur2=resp.value; resp.innerHTML='<option value="">선택...</option>'+active.filter(function(s){ return (s.group||'운영')==='운영'&&!s.lead; }).map(function(s){ var n=fullName(s); return '<option>'+esc(n)+'</option>'; }).join(''); if(cur2) resp.value=cur2; }
+  if(resp){ var cur2=resp.value; resp.innerHTML='<option value="">선택...</option>'+active.filter(window.STAFF_RESP_FILTER||function(s){ return (s.group||'운영')==='운영'&&!s.lead; }).map(function(s){ var n=fullName(s); return '<option>'+esc(n)+'</option>'; }).join(''); if(cur2) resp.value=cur2; }
 }

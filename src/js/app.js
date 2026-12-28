@@ -1027,12 +1027,16 @@ function applyTeamUI(){
   [['fg-avg',!cs],['fg-meals',!cs],['cs-meal-group',cs]].forEach(function(x){ var e=document.getElementById(x[0]); if(e) e.style.display=x[1]?'':'none'; });
   // 직원 관리·홈 화면 설정은 FS 쪽 관리자 화면에서만 (CS 쪽은 사업장 계약만)
   ['home','staff'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=cs?'none':''; });
-  var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 책임별 · 지도':'팀별 · 책임별 · 지도';
+  var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 담당별 · 지도':'팀별 · 책임별 · 지도';
+  var rb=document.querySelector('.tab-btn[onclick="setBizTab(\'resp\')"]'); if(rb) rb.textContent=cs?'담당별':'책임별';
+  var rl=document.getElementById('lbl-resp'); if(rl) rl.textContent=cs?'담당':'책임';
+  // CS는 팀·책임 구분 없이 한 팀: 담당은 CS 직원 누구나
+  window.STAFF_RESP_FILTER=cs?function(){ return true; }:null;
   var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
   var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
 }
 // CS 사업장 이름 한 번에 등록 (CS 사업장이 하나도 없을 때만 관리자 화면에 나타남)
-var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장", "엔코스2공장", "아토텍코리아", "장원에스알", "㈜영재모터스", "나노테크미쿠니", "투원포장(서브원內)", "맥서브(고렴)", "알앤알(고렴)", "코스맥스(고렴)", "발렉스코리아(2공장)", "(오산)삼천리 모터스 (동탄BMW서비스센터)", "인테그리스 코리아", "쥴릭파마코리아㈜", "삼성제약", "대웅바이오", "델콤", "(주)코디", "놀이터컴퍼니", "유니젯", "(주)화이트생명과학", "디인엔티(향남)", "제이디아이", "티오에스", "한국케이밸브", "신세계코스매틱", "삼원코로넷", "티오케이", "진영정기", "케이에스팩", "시디즈", "디엘(안성, 천안)", "Jy로지스", "한길설비(에이렘)", "우진로지스", "파란구슬", "안중방정환", "안중푸른학교", "현덕언더스쿨", "해피홈방정환", "서평택방정환", "평택청소년문화센터", "세인트폴프랩동탄", "화성고", "삼괴고", "두레자연고", "발안바이오과학고", "동탄국제고", "평택고", "신한고", "병점고", "현화고", "뽀득화성센터"];
+var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장", "엔코스2공장", "아토텍코리아", "장원에스알", "㈜영재모터스", "나노테크미쿠니", "투원포장(서브원內)", "판토스(서브원內)", "컴투게더(서브원內)", "에쓰씨엠 컴퍼니(서브원內)", "이루케미칼(서브원內)", "럭키로지스(서브원內)", "오피스디포", "CJ대한통운", "맥서브(고렴)", "알앤알(고렴)", "코스맥스(고렴)", "발렉스코리아(2공장)", "(오산)삼천리 모터스 (동탄BMW서비스센터)", "인테그리스 코리아", "쥴릭파마코리아㈜", "유안에이치알", "성원시스텍", "삼성제약", "대웅바이오", "델콤", "(주)코디", "놀이터컴퍼니", "유니젯", "(주)화이트생명과학", "디인엔티(향남)", "제이디아이", "티오에스", "한국케이밸브", "신세계코스매틱", "삼원코로넷", "티오케이", "진영정기", "케이에스팩", "시디즈", "디엘(안성, 천안)", "Jy로지스", "한길설비(에이렘)", "우진로지스", "파란구슬", "안중방정환", "안중푸른학교", "현덕언더스쿨", "해피홈방정환", "서평택방정환", "평택청소년문화센터", "세인트폴프랩동탄", "화성고", "삼괴고", "두레자연고", "발안바이오과학고", "동탄국제고", "평택고", "신한고", "병점고", "현화고", "뽀득화성센터"];
 function paintCsImport(){
   var card=document.getElementById('cs-import-card'); if(!card) return;
   var on=getTeam()==='cs'&&isAdmin()&&!contracts.length;
@@ -1256,7 +1260,7 @@ function renderDetail(c) {
     '<div class="detail-row"><span class="detail-label">소재지</span><span class="detail-val">'+(c.addr||'-')+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">담당자</span><span class="detail-val">'+contactHtml+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">'+(getTeam()==='cs'?'배송기사':'담당영양사')+'</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>'+
-    (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">책임</span><span class="detail-val">'+(c.resp||'-')+'</span></div>'
+    (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">담당</span><span class="detail-val">'+(c.resp||'-')+'</span></div>'
       :'<div class="detail-row"><span class="detail-label">팀/책임</span><span class="detail-val">'+(c.team?c.team+'팀':'-')+' / '+(c.resp||'-')+'</span></div>')+
     '</div>'+
     '<div class="detail-section"><div class="detail-section-title">계약 정보</div>'+
