@@ -43,7 +43,8 @@ function attr(s){ return String(s==null?'':s).replace(/'/g,'').replace(/"/g,'');
 export function applyStaff(list){
   var all=(list||[]).slice().sort(function(a,b){ return (a.order||99)-(b.order||99)||a.name.localeCompare(b.name,'ko'); });
   // FS 화면(담당자 선택 등)에는 FS를 쓰는 재직자만. 차량 전용 직원은 빠진다.
-  var active=all.filter(function(s){ return s.active!==false&&hasApp(s,'fs'); });
+  var tf=window.STAFF_TEAM_FILTER;   // FS/CS 화면별로 보일 직원 (소속으로 구분)
+  var active=all.filter(function(s){ return s.active!==false&&(tf?tf(s):hasApp(s,'fs')); });
   STAFF.length=0; active.forEach(function(s){ STAFF.push(s); });
   Object.keys(STAFF_MAP).forEach(function(k){ delete STAFF_MAP[k]; });
   STAFF_ORDER.length=0;

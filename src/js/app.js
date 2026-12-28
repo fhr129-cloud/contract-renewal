@@ -822,7 +822,8 @@ window.submitTeam=async function(){
 // ── 초기화 ──────────────────────────
 async function init() {
   listenStaff(function(list){
-    applyStaff(list.length?list:(getTeam()==='cs'?[]:DEFAULT_STAFF));   // CS는 기본 명단 없음
+    lastStaff=list;
+    applyStaff(list.length?list:DEFAULT_STAFF);
     var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
     if(currentPage&&!modalOpen) renderPage(currentPage);
         if(window.renderStaffAdmin) window.renderStaffAdmin();
@@ -885,9 +886,9 @@ window.checkPhone=async function(){
   try{
     var allowed=await checkAllowedUser(phone);
     if(!allowed){ showLoginError('등록되지 않은 번호예요. 관리자에게 문의하세요.'); return; }
-    if(!hasAppAccess(allowed,'fs')){
+    if(!canMain(allowed)){
       if(hasAppAccess(allowed,'car')) showLoginError('차량 예약만 사용할 수 있는 번호예요. <a href="./car/" style="color:#185FA5;font-weight:600;">차량 예약으로 이동 →</a>',true);
-      else showLoginError('FS 사업장 관리 권한이 없는 번호예요. 관리자에게 문의하세요.');
+      else showLoginError('사업장 관리 권한이 없는 번호예요. 관리자에게 문의하세요.');
       return;
     }
     _loginPhone=phone;
@@ -985,16 +986,17 @@ watchAuth(function(user){
     var phone=(user.email||'').split('@')[0];
     // 권한 확인을 먼저 하고, FS 권한이 있을 때만 데이터를 불러온다 (차량 전용 직원 보호)
     checkAllowedUser(phone).then(function(info){
-      if(!info||!hasAppAccess(info,'fs')){ showNoFsAccess(info); return; }
+      if(!info||!canMain(info)){ showNoFsAccess(info); return; }
       window.currentUserRole=(info&&info.role)||'staff';
       window.currentUserName=(info&&info.name)||'';
       window.currentUserApps=info.apps||null;
       // 팀: 'cs'면 CS 데이터, 'both'(두 팀 관리자)는 고른 팀, 나머지는 FS
-      var dept=info.dept||'fs', team=dept==='cs'?'cs':'fs';
+      // 직원 관리에서 체크한 대로: FS만 → FS / CS만 → CS / 둘 다 → 홈에서 바꿔 보기
+      var dept=canFs(info)&&hasCs(info)?'both':hasCs(info)?'cs':'fs', team=dept==='cs'?'cs':'fs';
       if(dept==='both'){ try{ team=localStorage.getItem('fsTeam')==='cs'?'cs':'fs'; }catch(e){} }
       setTeam(team); window.currentDept=dept; applyTeamUI();
       // CS팀은 차량 예약·위생점검을 쓰지 않음
-      window._canCar=team!=='cs'&&hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
+      window._canCar=hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
       applyHomeApps(); listenHomeApps();
       if(!_appStarted){ _appStarted=true; init(); }
       var el=document.getElementById('home-welcome');
@@ -1023,7 +1025,8 @@ function applyTeamUI(){
   var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
   var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 · 배송기사 검색...':'사업장명 · 영양사명 검색...';
   [['fg-avg',!cs],['fg-meals',!cs],['cs-meal-group',cs]].forEach(function(x){ var e=document.getElementById(x[0]); if(e) e.style.display=x[1]?'':'none'; });
-  var ht=document.querySelector('#admin-tabs [data-t="home"]'); if(ht) ht.style.display=cs?'none':'';
+  // 직원 관리·홈 화면 설정은 FS 쪽 관리자 화면에서만 (CS 쪽은 사업장 계약만)
+  ['home','staff'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=cs?'none':''; });
   var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 책임별 · 지도':'팀별 · 책임별 · 지도';
   var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
   var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
@@ -1060,6 +1063,9 @@ function listenHomeApps(){
 }
 // apps 필드가 없으면(기존 직원) 모든 앱 허용
 function hasAppAccess(info,app){ return !info||!info.apps||info.apps.indexOf(app)>=0; }
+function hasCs(x){ return !!(x&&x.apps&&x.apps.indexOf('cs')>=0); }   // CS는 체크한 사람만 (예전 직원은 없음)
+function canFs(info){ return hasAppAccess(info,'fs'); }
+function canMain(info){ return canFs(info)||hasCs(info); }
 // 홈 화면 위생점검 버튼에 이번 분기 진행 (완료 / 전체)
 var hygDone={}, hygUnsub=null;
 function hygRound(){ var d=new Date(); return d.getFullYear()+'Q'+(Math.floor(d.getMonth()/3)+1); }
@@ -1335,6 +1341,16 @@ function otherStaffOrder(){
   otherSup.forEach(function(s){ if(s.type==='team') return;
     (s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[])).forEach(function(n){ if(n) m[n]=1; }); });
   return Object.keys(m).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+}
+// 직원 명단은 하나: 소속 '운영팀 (CS)'은 CS 화면에, 나머지는 FS 화면에 (CS를 열기 전에는 모두 FS)
+var lastStaff=null;
+// 달력 줄·담당자 선택: FS 화면엔 FS 권한, CS 화면엔 CS 권한이 있는 직원
+window.STAFF_TEAM_FILTER=function(s){ return getTeam()==='cs'?hasCs(s):hasAppAccess(s,'fs'); };
+function reapplyStaff(){
+  if(!lastStaff) return;
+  applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
+  var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
+  if(currentPage&&!modalOpen) renderPage(currentPage);
 }
 function canSeeOtherCal(){ return window.currentDept==='both'||(window.HOME_APPS||{}).cs===true; }
 function paintCalTeamSw(){

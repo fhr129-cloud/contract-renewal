@@ -157,20 +157,20 @@ export function saveHistoryRecords(contractId, name, records) {
 
 // ── 직원 ──────────────────────────
 export function listenStaff(cb){
-  return onSnapshot(collection(db,C('staff')), function(snap){
+  return onSnapshot(collection(db,'staff'), function(snap){   // 직원 명단은 FS·CS 한 곳 (소속으로 구분)
     cb(snap.docs.map(function(d){ return Object.assign({id:d.id}, sanitize(d.data())); }));
   });
 }
 export function saveStaff(id, data){
   var clean=Object.assign({}, sanitize(data), {updatedAt: serverTimestamp()});
-  if(id) return updateDoc(doc(db,C('staff'),id), clean);
+  if(id) return updateDoc(doc(db,'staff',id), clean);
   clean.createdAt=serverTimestamp();
-  return addDoc(collection(db,C('staff')), clean);
+  return addDoc(collection(db,'staff'), clean);
 }
-export function deleteStaff(id){ return deleteDoc(doc(db,C('staff'),id)); }
+export function deleteStaff(id){ return deleteDoc(doc(db,'staff',id)); }
 export async function importStaff(list){
   var batch=writeBatch(db);
-  list.forEach(function(s){ batch.set(doc(collection(db,C('staff'))), Object.assign({}, s, {createdAt: serverTimestamp(), updatedAt: serverTimestamp()})); });
+  list.forEach(function(s){ batch.set(doc(collection(db,'staff')), Object.assign({}, s, {createdAt: serverTimestamp(), updatedAt: serverTimestamp()})); });
   await batch.commit();
 }
 // 로그인 허용 목록에 번호 등록 (이미 있으면 이름·사용 앱·권한만 갱신)
@@ -185,6 +185,13 @@ export async function ensureAllowedUser(phone, name, apps, role, dept){
   return 'created';
 }
 // 관리자 화면용: 번호별 권한 { '010…': 'admin' | 'staff' }
+// 소속 한꺼번에 바꾸기 { '010…': 'cs' | 'fs' } (CS 열기/닫기)
+export async function setDepts(map){
+  var batch=writeBatch(db), n=0;
+  Object.keys(map).forEach(function(p){ batch.update(doc(db,'allowedUsers',p),{dept:map[p]}); n++; });
+  if(n) await batch.commit();
+  return n;
+}
 export var ALLOWED_DEPT={};   // 번호별 소속 { '010…': 'fs' | 'cs' | 'both' | ''(예전 직원, 정해지지 않음) } — listAllowedRoles가 채움
 export async function listAllowedRoles(){
   var snap=await getDocs(collection(db,'allowedUsers')), m={};
@@ -194,7 +201,7 @@ export async function listAllowedRoles(){
 // 직원 순서 저장 (드래그로 바꾼 순서대로 1,2,3…)
 export async function saveStaffOrder(ids){
   var batch=writeBatch(db);
-  ids.forEach(function(id,i){ batch.update(doc(db,C('staff'),id),{order:i+1}); });
+  ids.forEach(function(id,i){ batch.update(doc(db,'staff',id),{order:i+1}); });
   await batch.commit();
 }
 // 차량 예약 앱의 행선지 목록용: 사업장 이름만 meta/sites 에 복사 (관리자 접속 시 자동)
