@@ -377,13 +377,6 @@ span.rg2-pill{cursor:default;}
 #cal-team-sw .btn{width:42px;justify-content:center;font-weight:600;}
 #cal-team-sw .btn:first-child{border-radius:8px 0 0 8px;}
 #cal-team-sw .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px;}
-.cs-meal-box{border:.5px solid #ddd;border-radius:10px;padding:6px 12px;}
-.cs-mr{display:grid;grid-template-columns:58px 64px 1fr 10px 1fr;gap:6px;align-items:center;padding:4px 0;}
-.cs-mc{display:flex;align-items:center;gap:6px;font-size:13px !important;color:#1a1a18 !important;font-weight:400 !important;white-space:nowrap;cursor:pointer;margin:0 !important;}
-.cs-sep{color:#aaa;text-align:center;font-size:12px;}
-.cs-mr input.cs-n,.cs-mr input.cs-t,.cs-mr input.cs-e{width:100%;min-width:0;box-sizing:border-box;height:34px;padding:0 6px;border:.5px solid #ccc;border-radius:8px;font-size:13px;font-family:inherit;background:#fff;}
-.cs-mr input:disabled{background:#f5f5f3;color:#bbb;}
-.cs-mc input[type=checkbox]{width:16px !important;height:16px;padding:0 !important;margin:0;flex-shrink:0;accent-color:#185FA5;}
 .card{background:#fff;border:.5px solid #e8e8e4;border-radius:12px;overflow:hidden;margin-bottom:12px;}
 .card-header{padding:14px 16px;border-bottom:.5px solid #e8e8e4;display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .card-title{font-size:14px;font-weight:500;display:flex;align-items:center;gap:6px;white-space:nowrap;}
@@ -1122,18 +1115,9 @@ body{overflow-x:clip;}
               <option value="fixed">월 고정금액</option>
             </select>
           </div>
-          <div class="form-group" id="fg-avg"><label>월평균식수</label><input type="number" id="f-avgMeals"></div>
-          <div class="form-group full" id="cs-meal-group" style="display:none;">
-            <label>식수 · 배식시간</label>
-            <div class="cs-meal-box">
-              <div class="cs-mr" data-m="조"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 조식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled><span class="cs-sep">~</span><input type="time" class="cs-e" disabled></div>
-              <div class="cs-mr" data-m="중"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 중식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled><span class="cs-sep">~</span><input type="time" class="cs-e" disabled></div>
-              <div class="cs-mr" data-m="석"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 석식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled><span class="cs-sep">~</span><input type="time" class="cs-e" disabled></div>
-              <div class="cs-mr" data-m="야"><label class="cs-mc"><input type="checkbox" onchange="csMealToggle(this)"> 야식</label><input type="number" class="cs-n" placeholder="식수" disabled><input type="time" class="cs-t" disabled><span class="cs-sep">~</span><input type="time" class="cs-e" disabled></div>
-            </div>
-          </div>
+          <div class="form-group" id="fg-avg" style="display:none;"><label>월평균식수</label><input type="number" id="f-avgMeals"></div>
           <div class="form-group full" id="fg-meals">
-            <label>운영끼니 <span style="font-size:10px;color:#aaa;font-weight:400;">(끼니를 선택하면 시간을 설정할 수 있어요)</span></label>
+            <label>운영끼니</label>
             <div class="meal-select-wrap">
               <div class="meal-day-section">
                 <div class="meal-day-header"><span class="meal-day-label">평일</span></div>
@@ -1146,24 +1130,28 @@ body{overflow-x:clip;}
                 <div style="padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px;" id="meal-time-wrap">
                   <div class="meal-time-row" data-meal="조" style="display:none;align-items:center;gap:6px;font-size:12px;">
                     <span style="min-width:28px;color:#666;">조식</span>
+                    <input type="number" class="meal-cnt" data-meal="조" placeholder="식수" min="0" style="width:72px;padding:4px 8px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;">
                     <select class="meal-time-start" data-meal="조" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                     <span style="color:#aaa;">~</span>
                     <select class="meal-time-end" data-meal="조" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                   </div>
                   <div class="meal-time-row" data-meal="중" style="display:none;align-items:center;gap:6px;font-size:12px;">
                     <span style="min-width:28px;color:#666;">중식</span>
+                    <input type="number" class="meal-cnt" data-meal="중" placeholder="식수" min="0" style="width:72px;padding:4px 8px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;">
                     <select class="meal-time-start" data-meal="중" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                     <span style="color:#aaa;">~</span>
                     <select class="meal-time-end" data-meal="중" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                   </div>
                   <div class="meal-time-row" data-meal="석" style="display:none;align-items:center;gap:6px;font-size:12px;">
                     <span style="min-width:28px;color:#666;">석식</span>
+                    <input type="number" class="meal-cnt" data-meal="석" placeholder="식수" min="0" style="width:72px;padding:4px 8px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;">
                     <select class="meal-time-start" data-meal="석" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                     <span style="color:#aaa;">~</span>
                     <select class="meal-time-end" data-meal="석" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                   </div>
                   <div class="meal-time-row" data-meal="야" style="display:none;align-items:center;gap:6px;font-size:12px;">
                     <span style="min-width:28px;color:#666;">야식</span>
+                    <input type="number" class="meal-cnt" data-meal="야" placeholder="식수" min="0" style="width:72px;padding:4px 8px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;">
                     <select class="meal-time-start" data-meal="야" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
                     <span style="color:#aaa;">~</span>
                     <select class="meal-time-end" data-meal="야" style="padding:4px 6px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;"></select>
