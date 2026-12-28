@@ -1025,8 +1025,7 @@ function applyTeamUI(){
   var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
   var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 · 배송기사 검색...':'사업장명 · 영양사명 검색...';
   [['fg-avg',!cs],['fg-meals',!cs],['cs-meal-group',cs]].forEach(function(x){ var e=document.getElementById(x[0]); if(e) e.style.display=x[1]?'':'none'; });
-  // 직원 관리·홈 화면 설정은 FS 쪽 관리자 화면에서만 (CS 쪽은 사업장 계약만)
-  ['home','staff'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=cs?'none':''; });
+  // 관리자는 한 명(FS·CS 둘 다): 직원 관리·홈 화면 설정은 어느 쪽에서든 같은 명단·설정
   var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 담당별 · 지도':'팀별 · 책임별 · 지도';
   var rb=document.querySelector('.tab-btn[onclick="setBizTab(\'resp\')"]'); if(rb) rb.textContent=cs?'담당별':'책임별';
   var rl=document.getElementById('lbl-resp'); if(rl) rl.textContent=cs?'담당':'책임';

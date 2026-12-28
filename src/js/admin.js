@@ -257,7 +257,7 @@ export function initAdmin(ctx){
     editingStaffId=s?s.id:null;
     var ov=document.getElementById('staff-modal'); if(!ov) return;
     var p=s?digits(s.phone):'';
-    form={ group:s?deptOf(s):'운영', fs:s?hasApp(s,'fs'):true, cs:s?hasCs(s):false, car:s?hasApp(s,'car'):true, hyg:s?hasApp(s,'hyg'):false, admin:!!(p&&roles[p]==='admin'),
+    form={ group:s?deptOf(s):(getTeam()==='cs'?'CS':'운영'), fs:s?hasApp(s,'fs'):getTeam()!=='cs', cs:s?hasCs(s):getTeam()==='cs', car:s?hasApp(s,'car'):true, hyg:s?hasApp(s,'hyg'):false, admin:!!(p&&roles[p]==='admin'),
            color:s&&s.color?{color:s.color,bg:s.bg,border:s.border}:pickColor(null) };
     document.getElementById('sf-title').textContent=s?'직원 수정':'직원 추가';
     document.getElementById('sf-name').value=s?s.name:'';
