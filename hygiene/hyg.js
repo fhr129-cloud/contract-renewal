@@ -45,7 +45,7 @@ function norm(v){ return String(v||'').replace(/\s+/g,'').toLowerCase(); }
 function short1(n){ return String(n||'').split(' ')[0]; }
 function hasApp(info,a){ return !info||!info.apps||info.apps.indexOf(a)>=0; }
 // 위생점검 권한: FS + 위생점검 체크된 직원, 또는 관리자
-function canHyg(info){ return !!info&&hasApp(info,'fs')&&(hasApp(info,'hyg')||info.role==='admin'); }
+function canHyg(info){ return !!info&&info.dept!=='cs'&&hasApp(info,'fs')&&(hasApp(info,'hyg')||info.role==='admin'); }   // CS 직원은 위생점검(FS 전용) 제외
 function isAdmin(){ return !!(me&&me.role==='admin'); }
 function myName(){ var x=staff.filter(function(s){ return s.p&&s.p===me.phone; })[0]; return x?x.n:(me.name||''); }
 function toast(msg){ var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(function(){ t.classList.remove('on'); },2600); }
