@@ -185,8 +185,9 @@ export function initAdmin(ctx){
     if(hasApp(s,'fs')) b+='<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
     if(hasCs(s)) b+='<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>';
     if(hasEdit(s)) b+='<span class="staff-pb" style="background:#EEEDFE;color:#534AB7">계약수정</span>';
-        if(hasApp(s,'car')) b+='<span class="staff-pb" style="background:#EAF3DE;color:#3B6D11">차량</span>';
-    if(hasApp(s,'hyg')) b+='<span class="staff-pb" style="background:#FAEEDA;color:#854F0B">위생</span>';
+            var HA=window.HOME_APPS||{};   // 홈에서 숨긴 앱은 표시 안 함
+    if(HA.car!==false&&hasApp(s,'car')) b+='<span class="staff-pb" style="background:#EAF3DE;color:#3B6D11">차량</span>';
+    if(HA.hyg!==false&&hasApp(s,'hyg')) b+='<span class="staff-pb" style="background:#FAEEDA;color:#854F0B">위생</span>';
     if(p&&roles[p]==='admin') b+='<span class="staff-pb" style="background:#FCEBEB;color:#A32D2D">관리자</span>';
     return b;
   }
@@ -294,7 +295,7 @@ export function initAdmin(ctx){
     var pv=document.getElementById('sf-color-preview');
     if(pv&&form.color){ pv.style.background=form.color.bg; pv.style.borderColor=form.color.color; }
     var sum=document.getElementById('sf-sum');
-    if(sum) sum.textContent=deptLabel(form.group)+' · '+[form.fs?'FS':'',form.cs?'CS':'',form.edit?'계약수정':'',form.car?'차량':'',form.hyg?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ');
+    if(sum) sum.textContent=deptLabel(form.group)+' · '+[form.fs?'FS':'',form.cs?'CS':'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ');
   };
   window.closeStaffModal=function(){ var ov=document.getElementById('staff-modal'); if(ov) ov.classList.remove('open'); };
   window.saveStaffForm=async function(){
