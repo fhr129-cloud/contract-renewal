@@ -15,16 +15,30 @@ export function initAdmin(ctx){
       catch(e){ showToast('엑셀 기능을 불러오지 못했어요. 인터넷 연결을 확인해주세요.'); return; }
     }
     var contracts=ctx.getContracts();
-    var rows=[['번호','사업장','소재지','팀','책임','담당 영양사','담당자','연락처','시작일','종료일','D-day','단가','평균식수','운영끼니','상태','비고']];
-    contracts.slice().sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); }).forEach(function(c){
+    var isCS=getTeam()==='cs', CAT={center:'지역아동센터',school:'고등학교'};
+    // 화면과 같은 항목·이름으로 (CS는 구분·담당 직원, 영양사 칸 없음)
+    var rows=[isCS?['사업장','구분','소재지','담당 직원','담당자','연락처','이메일','시작일','종료일','D-day','단가','식수','운영끼니','상태','특이사항']
+                  :['사업장','소재지','팀','책임','담당 영양사','담당자','연락처','이메일','시작일','종료일','D-day','단가','식수','운영끼니','상태','특이사항']];
+    function mealCnt(c){
+      var m=c.meals&&c.meals.counts, p=[];
+      if(m) [['조','조식'],['중','중식'],['석','석식'],['야','야식']].forEach(function(x){ if(m[x[0]]) p.push(x[1]+' '+m[x[0]]+'명'); });
+      return p.length?p.join(' · '):(c.avgMeals?'월평균 '+c.avgMeals+'명':'');
+    }
+    contracts.slice().sort(function(a,b){ return (a.endDate?new Date(a.endDate):Infinity)-(b.endDate?new Date(b.endDate):Infinity); }).forEach(function(c){
       var s=calcStatus(c);
+      var st=c.terminated?'해지':!c.endDate?(isCS&&CAT[c.cat]?CAT[c.cat]:'미입력'):STATUS_META[s].label;
       var ns=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name+(nt.phone?' '+nt.phone:''); }).join(' / '):'';
-      var cs=c.contacts&&c.contacts.length?c.contacts.map(function(ct){ return ct.name+(ct.phone?' '+ct.phone:''); }).join(' / '):(c.contactName||'');
-      rows.push([c.no||'',c.name,c.addr||'',c.team||'',c.resp||'',ns,cs,c.contactPhone||'',fmtDate(c.startDate),fmtDate(c.endDate),dDiff(c.endDate),priceLabel(c),c.avgMeals||'',ctx.mealsDisplay(c.meals),STATUS_META[s].label,c.note||'']);
+      var cts=c.contacts&&c.contacts.length?c.contacts:[{name:c.contactName||'',phone:c.contactPhone||''}];
+      var cn=cts.map(function(ct){ return ct.name||''; }).filter(Boolean).join(' / ');
+      var cp=cts.map(function(ct){ return ct.phone||''; }).filter(Boolean).join(' / ');
+      var ce=cts.map(function(ct){ return ct.email||''; }).filter(Boolean).join(' / ');
+      var dd=c.endDate?dDiff(c.endDate):'';
+      rows.push(isCS?[c.name,CAT[c.cat]||'산업체',c.addr||'',c.resp||'',cn,cp,ce,fmtDate(c.startDate),fmtDate(c.endDate),dd,priceLabel(c),mealCnt(c),ctx.mealsDisplay(c.meals),st,c.note||'']
+                    :[c.name,c.addr||'',c.team?c.team+'팀':'',c.resp||'',ns,cn,cp,ce,fmtDate(c.startDate),fmtDate(c.endDate),dd,priceLabel(c),mealCnt(c),ctx.mealsDisplay(c.meals),st,c.note||'']);
     });
     var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
     XLSX.utils.book_append_sheet(wb,ws,'계약현황');
-    XLSX.writeFile(wb,'FS사업장현황_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    XLSX.writeFile(wb,(isCS?'CS':'FS')+'사업장현황_'+new Date().toISOString().slice(0,10)+'.xlsx');
     showToast('엑셀 저장되었습니다.');
   };
 
@@ -185,7 +199,7 @@ export function initAdmin(ctx){
     if(hasApp(s,'fs')) b+='<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
     if(hasCs(s)) b+='<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>';
     if(hasEdit(s)) b+='<span class="staff-pb" style="background:#EEEDFE;color:#534AB7">계약수정</span>';
-            var HA=window.HOME_APPS||{};   // 홈에서 숨긴 앱은 표시 안 함
+    var HA=window.HOME_APPS||{};   // 홈에서 숨긴 앱은 표시 안 함
     if(HA.car!==false&&hasApp(s,'car')) b+='<span class="staff-pb" style="background:#EAF3DE;color:#3B6D11">차량</span>';
     if(HA.hyg!==false&&hasApp(s,'hyg')) b+='<span class="staff-pb" style="background:#FAEEDA;color:#854F0B">위생</span>';
     if(p&&roles[p]==='admin') b+='<span class="staff-pb" style="background:#FCEBEB;color:#A32D2D">관리자</span>';

@@ -304,7 +304,7 @@ function contactRowHtml(ct){
       '<input type="text" placeholder="대표번호" class="contact-tel" value="'+v(ct.tel)+'" oninput="formatPhone(this)">'+
       '<input type="email" placeholder="이메일" class="contact-email" value="'+v(ct.email)+'">'+
     '</div>'+
-    '<button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>';
+    '<button type="button" class="row-del" onclick="removeContactRow(this)" aria-label="삭제">×</button>';
 }
 window.addContactRow = function() {
   var wrap=document.getElementById('contact-rows'); if(!wrap) return;
@@ -314,7 +314,7 @@ window.addContactRow = function() {
 };
 window.removeContactRow = function(btn) {
   var row=btn.closest('.contact-row'),wrap=document.getElementById('contact-rows');
-  if(wrap&&wrap.children.length>1) row.remove(); else showToast('최소 1명은 있어야 해요.');
+  if(wrap&&wrap.children.length>1) row.remove(); else row.querySelectorAll('input').forEach(function(i){ i.value=''; });
 };
 function getContacts() {
   var rows=document.querySelectorAll('#contact-rows .contact-row'),r=[];
@@ -339,7 +339,7 @@ window.addNutriRow = function() {
   var div=document.createElement('div'); div.className='nutri-row'; div.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:6px;';
   div.innerHTML='<input type="text" placeholder="'+(getTeam()==='cs'?'이름':'이름 · 직책')+'" class="nutri-name" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
     '<input type="text" placeholder="연락처" class="nutri-phone" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
-    '<button type="button" class="btn sm danger" onclick="removeNutriRow(this)"><i class="ti ti-trash"></i></button>';
+    '<button type="button" class="row-del" onclick="removeNutriRow(this)" aria-label="삭제">×</button>';
   wrap.appendChild(div);
 };
 window.removeNutriRow = function(btn) {
@@ -365,7 +365,7 @@ function setNutritionists(list) {
     var div=document.createElement('div'); div.className='nutri-row'; div.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:6px;';
     div.innerHTML='<input type="text" placeholder="'+(getTeam()==='cs'?'이름':'이름 · 직책')+'" class="nutri-name" value="'+(nt.name||'')+'" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
       '<input type="text" placeholder="연락처" class="nutri-phone" value="'+(nt.phone||'')+'" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
-      '<button type="button" class="btn sm danger" onclick="removeNutriRow(this)"><i class="ti ti-trash"></i></button>';
+      '<button type="button" class="row-del" onclick="removeNutriRow(this)" aria-label="삭제">×</button>';
     wrap.appendChild(div);
   });
 }
@@ -826,7 +826,7 @@ async function init() {
     if(currentPage&&!modalOpen) renderPage(currentPage);
         if(window.renderStaffAdmin) window.renderStaffAdmin();
     // 관리자가 접속해 있으면 직원 이름을 차량 예약 앱 '지원자' 목록으로 복사
-    if(isAdmin()&&list.length){
+    if(isAdmin()&&list.length&&getTeam()!=='cs'){   // 직원 명단은 하나라 FS 화면에서만 동기화
       var carStaff=list.filter(function(s){ return s.active!==false&&(!s.apps||s.apps.indexOf('car')>=0); })
         .sort(function(a,b){ return (a.order||99)-(b.order||99); })
                 .map(function(s){ return (s.title?s.name+' '+s.title:s.name)+'|'+String(s.phone||'').replace(/[^0-9]/g,'')+'|'+(s.group||''); });
