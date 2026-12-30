@@ -520,20 +520,26 @@ function showHistForm(idx,r) {
   popup.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:500;display:flex;align-items:center;justify-content:center;';
   var c=contracts.find(function(x){ return x.id===editingId; });
   var defaultEndDate=r.endDate||(c&&c.endDate?c.endDate:'');
+  // 재계약 새로 추가: 시작일 = 지금 종료일 다음 날, 종료일 = 그로부터 1년
+  var renStart=r.startDate||'', renEnd=r.endDate||'';
+  if(isNew&&addType!=='terminate'&&!renStart&&c&&c.endDate){
+    var _p=String(c.endDate).slice(0,10).split('-'), _d=new Date(+_p[0],+_p[1]-1,+_p[2]+1);
+    renStart=_d.getFullYear()+'-'+ymdPad(_d.getMonth()+1)+'-'+ymdPad(_d.getDate()); renEnd=ymdPlusYear(renStart);
+  }
   popup.innerHTML='<div style="background:#fff;border-radius:14px;width:400px;max-width:95vw;padding:20px;">'+
     '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">'+
       '<h4 style="font-size:14px;font-weight:600;">'+(isNew?(addType==='terminate'?'계약 해지':'재계약'):(idx===0?'최초':idx+'차')+' 수정')+'</h4>'+
       '<button class="btn sm" onclick="closeHistForm()"><i class="ti ti-x"></i></button></div>'+
     '<div style="display:flex;flex-direction:column;gap:10px;">'+
     (addType==='terminate'?
-      '<div class="form-group"><label>해지일</label><input type="date" id="hf-end" value="'+defaultEndDate+'"></div>'+
+      '<div class="form-group"><label>해지일</label><input type="date" id="hf-end" class="ymd-src" value="'+defaultEndDate+'"></div>'+
       '<input type="hidden" id="hf-start" value="'+(r.startDate||'')+'">'+
       '<input type="hidden" id="hf-priceType" value="'+(r.priceType||'per-meal')+'">'+
       '<input type="hidden" id="hf-price" value="'+(r.price||0)+'">'+
       '<div class="form-group"><label>해지 사유</label><input type="text" id="hf-note" value="'+(r.note||'')+'" placeholder="해지 사유 (선택)"></div>'
     :
-      '<div class="form-group"><label>시작일</label><input type="date" id="hf-start" value="'+(r.startDate||'')+'"></div>'+
-      '<div class="form-group"><label>종료일</label><input type="date" id="hf-end" value="'+(r.endDate||'')+'"></div>'+
+      '<div class="form-group"><label>시작일</label><input type="date" id="hf-start" class="ymd-src" data-auto-end="hf-end" value="'+renStart+'"></div>'+
+      '<div class="form-group"><label>종료일</label><input type="date" id="hf-end" class="ymd-src" value="'+renEnd+'"></div>'+
       '<div class="form-group"><label>단가 구분</label><select id="hf-priceType">'+
         '<option value="per-meal"'+((!r.priceType||r.priceType==='per-meal')?' selected':'')+'>식단가 (원/식)</option>'+
         '<option value="management"'+(r.priceType==='management'?' selected':'')+'>관리비제</option>'+
@@ -551,6 +557,7 @@ function showHistForm(idx,r) {
   popup.addEventListener('mousedown',function(e){ _mouseDownTarget=e.target; });
   popup.addEventListener('click',function(e){ if(e.target===popup&&_mouseDownTarget===popup) closeHistForm(); });
   document.body.appendChild(popup);
+  ymdEnhance(popup);
   if(addType!=='terminate'){
     var noteParts=(r.note||'').split(/[①②③④⑤⑥⑦⑧⑨⑩]/).map(function(t){ return t.trim(); }).filter(Boolean);
     if(!noteParts.length) noteParts=[''];
@@ -2128,6 +2135,46 @@ window.renderAdmin=function(){
 };
 
 // ── 계약 모달
+// ── 날짜 선택: 숨긴 date 칸 옆에 년·월·일 드롭다운 (class="ymd-src") ──
+function ymdPad(n){ return String(n).padStart(2,'0'); }
+function ymdPlusYear(v){   // 시작일 → 1년 뒤 하루 전 (기본 종료일)
+  var p=v.split('-'), d=new Date(+p[0]+1,+p[1]-1,+p[2]-1);
+  return d.getFullYear()+'-'+ymdPad(d.getMonth()+1)+'-'+ymdPad(d.getDate());
+}
+window.ymdEnhance=function(root){
+  (root||document).querySelectorAll('input.ymd-src').forEach(function(inp){
+    if(inp._ymd){ inp._ymd(); return; }
+    var wrap=document.createElement('div'); wrap.className='ymd';
+    var ys=document.createElement('select'), ms=document.createElement('select'), ds=document.createElement('select');
+    var cy=new Date().getFullYear(), yo='<option value="">년</option>';
+    for(var y=cy+6;y>=cy-15;y--) yo+='<option value="'+y+'">'+y+'년</option>';
+    ys.innerHTML=yo;
+    var mo='<option value="">월</option>'; for(var m=1;m<=12;m++) mo+='<option value="'+m+'">'+m+'월</option>';
+    ms.innerHTML=mo;
+    function fillDays(keep){
+      var n=ms.value?new Date(+ys.value||2000,+ms.value,0).getDate():31, o='<option value="">일</option>';
+      for(var d=1;d<=n;d++) o+='<option value="'+d+'">'+d+'일</option>';
+      ds.innerHTML=o; if(keep&&keep<=n) ds.value=String(keep);
+    }
+    function fromInput(){
+      var v=(inp.value||'').slice(0,10).split('-');
+      if(v[0]&&!ys.querySelector('option[value="'+v[0]+'"]')){ var op=document.createElement('option'); op.value=v[0]; op.textContent=v[0]+'년'; ys.appendChild(op); }
+      ys.value=v[0]||''; ms.value=v[1]?String(+v[1]):''; fillDays(v[2]?+v[2]:0);
+      [ys,ms,ds].forEach(function(s){ s.disabled=inp.disabled; s.style.background=inp.disabled?'#f5f5f3':''; s.style.color=inp.disabled?'#aaa':''; });
+    }
+    function toInput(){
+      inp.value=(ys.value&&ms.value&&ds.value)?ys.value+'-'+ymdPad(ms.value)+'-'+ymdPad(ds.value):'';
+      var end=inp.dataset.autoEnd&&document.getElementById(inp.dataset.autoEnd);
+      if(end&&inp.value&&!end.value&&!end.disabled){ end.value=ymdPlusYear(inp.value); if(end._ymd) end._ymd(); }
+      inp.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    ys.onchange=ms.onchange=function(){ fillDays(+ds.value); toInput(); };
+    ds.onchange=toInput;
+    wrap.appendChild(ys); wrap.appendChild(ms); wrap.appendChild(ds);
+    inp.style.display='none'; inp.parentNode.insertBefore(wrap,inp.nextSibling);
+    inp._ymd=fromInput; fromInput();
+  });
+};
 window.openAddModal=function(){
   if(!canEditContracts()){ showToast('계약 수정 권한이 없어요.'); return; }
   editingId=null;
@@ -2144,6 +2191,8 @@ window.openAddModal=function(){
   var hint=document.getElementById('hist-readonly-hint'); if(hint) hint.remove();
   setContacts([{name:'',phone:'',tel:''}]);
   setMeals(null); setNutritionists([]);
+  document.getElementById('f-vatIncl').checked=false;
+  ymdEnhance(document.getElementById('modal-overlay'));
   switchModalTab('basic');
   document.getElementById('tab-hist-btn').style.display='none';
   document.getElementById('modal-overlay').classList.add('open');
@@ -2189,6 +2238,8 @@ window.openEditModal=function(id){
   } else {
     if(hint) hint.remove();
   }
+  document.getElementById('f-vatIncl').checked=!!c.vatIncl;
+  ymdEnhance(document.getElementById('modal-overlay'));
   document.getElementById('modal-overlay').classList.add('open');
   pushModalState();
 };
@@ -2212,6 +2263,7 @@ window.saveContract=async function(){
     } catch(e){}
   }
   var data={name:name,addr:addr,contacts:contacts,contactName:contacts.length?contacts[0].name:'',contactPhone:contacts.length?contacts[0].phone:'',tel:contacts.length?contacts[0].tel:'',team:parseInt(document.getElementById('f-team').value)||1,resp:document.getElementById('f-resp').value,startDate:document.getElementById('f-startDate').value,endDate:endDate,price:parseInt(document.getElementById('f-price').value)||0,priceType:document.getElementById('f-priceType').value,meals:meals,avgMeals:parseInt(document.getElementById('f-avgMeals').value)||0,autoRenew:true,note:document.getElementById('f-note').value.trim(),lat:lat,lng:lng,nutritionists:getNutritionists()};
+  data.vatIncl=!!document.getElementById('f-vatIncl').checked;
   // 월평균식수 = 끼니별 식수 합 (끼니별을 안 넣었으면 예전 값 유지)
   var cntSum=Object.keys(meals.counts||{}).reduce(function(t,k){ return t+(meals.counts[k]||0); },0);
   data.avgMeals=cntSum||(prevC&&prevC.avgMeals)||0;

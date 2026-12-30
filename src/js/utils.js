@@ -61,5 +61,5 @@ export function dDayLabel(d) {
 export function priceLabel(contract) {
   if (contract.priceType === 'management') return '관리비제';
   if (contract.priceType === 'fixed') return '월 고정금액';
-  return contract.price ? Number(contract.price).toLocaleString() + '원/식' : '-';
+  return contract.price ? Number(contract.price).toLocaleString() + '원/식 (VAT ' + (contract.vatIncl ? '포함' : '별도') + ')' : '-';
 }
