@@ -177,7 +177,7 @@ export function initAdmin(ctx){
     var c=document.getElementById('ha-cs'); if(c) c.checked=ha.cs===true; };
   window.toggleHomeApp=async function(k,on){
     try{
-      if(k==='cs'){ await setHomeApp('cs',on); showToast(on?'FS·CS 일정을 서로 볼 수 있어요.':'일정 공유를 껐어요.'); return; }
+      if(k==='cs'){ await setHomeApp('cs',on); showToast(on?'FS·CS를 서로 볼 수 있어요.':'서로 보기를 껐어요.'); return; }
       await setHomeApp(k,on);
       showToast((k==='car'?'차량 예약':'위생점검')+(on?' 버튼을 홈에 보여요.':' 버튼을 홈에서 숨겼어요.')); }
     catch(e){ console.error(e); showToast('저장하지 못했어요.'); window.renderHomeAppsAdmin(); }
@@ -196,8 +196,8 @@ export function initAdmin(ctx){
   function hasCs(s){ return !!(s&&s.apps&&s.apps.indexOf('cs')>=0); }   // CS는 체크한 사람만 (예전 직원은 없음)
   function permBadges(s){
     var p=digits(s.phone), b='';
-    if(hasApp(s,'fs')) b+='<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
-    if(hasCs(s)) b+='<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>';
+    // 사업장 관리 권한: 소속 팀으로 표시 (운영팀(CS) → CS, 나머지 → FS)
+    if(hasApp(s,'fs')||hasCs(s)) b+=deptOf(s)==='CS'?'<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>':'<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
     if(hasEdit(s)) b+='<span class="staff-pb" style="background:#EEEDFE;color:#534AB7">계약수정</span>';
     var HA=window.HOME_APPS||{};   // 홈에서 숨긴 앱은 표시 안 함
     if(HA.car!==false&&hasApp(s,'car')) b+='<span class="staff-pb" style="background:#EAF3DE;color:#3B6D11">차량</span>';
@@ -274,7 +274,7 @@ export function initAdmin(ctx){
     editingStaffId=s?s.id:null;
     var ov=document.getElementById('staff-modal'); if(!ov) return;
     var p=s?digits(s.phone):'';
-    form={ group:s?deptOf(s):(getTeam()==='cs'?'CS':'운영'), fs:s?hasApp(s,'fs'):getTeam()!=='cs', cs:s?hasCs(s):getTeam()==='cs', edit:s?hasEdit(s):false, car:s?hasApp(s,'car'):true, hyg:s?hasApp(s,'hyg'):false, admin:!!(p&&roles[p]==='admin'),
+    form={ group:s?deptOf(s):(getTeam()==='cs'?'CS':'운영'), fs:s?(hasApp(s,'fs')||hasCs(s)):true, cs:false, edit:s?hasEdit(s):false, car:s?hasApp(s,'car'):true, hyg:s?hasApp(s,'hyg'):false, admin:!!(p&&roles[p]==='admin'),
            color:s&&s.color?{color:s.color,bg:s.bg,border:s.border}:pickColor(null) };
     document.getElementById('sf-title').textContent=s?'직원 수정':'직원 추가';
     document.getElementById('sf-name').value=s?s.name:'';
@@ -289,7 +289,7 @@ export function initAdmin(ctx){
     if(window.pushModalState) window.pushModalState();
   };
   window.pickStaffGroup=function(v){ form.group=v;
-    if(!editingStaffId){ form.cs=v==='CS'; form.fs=v!=='CS'; if(!form.fs) form.hyg=false; }   // 새 직원: 소속에 맞춰 FS/CS 미리 체크
+    if(v==='CS') form.hyg=false;   // 위생점검은 FS 팀만
     syncStaffAppUI(); };
         window.toggleStaffPerm=function(k){ var b=document.getElementById(k==='admin'?'sf-admin':'sf-app-'+k); form[k]=b?b.checked:!form[k];
       if(k==='hyg'&&form.hyg) form.fs=true; if(k==='fs'&&!form.fs) form.hyg=false; syncStaffAppUI(); };
@@ -297,29 +297,30 @@ export function initAdmin(ctx){
   window.syncStaffAppUI=function(){
         var sel=document.getElementById('sf-group');
     if(sel){ if(!sel.options.length) sel.innerHTML=DEPTS.map(function(d){ return '<option value="'+d.v+'">'+d.label+'</option>'; }).join(''); sel.value=form.group; }
-    ['fs','cs','edit','car','hyg','admin'].forEach(function(k){ var b=document.getElementById(k==='admin'?'sf-admin':'sf-app-'+k); if(b) b.checked=!!form[k]; });
+    ['fs','edit','car','hyg','admin'].forEach(function(k){ var b=document.getElementById(k==='admin'?'sf-admin':'sf-app-'+k); if(b) b.checked=!!form[k]; });
     var HA=window.HOME_APPS||{};   // 홈에서 끈 앱은 권한 체크도 숨김
     ['car','hyg'].forEach(function(k){ var x=document.getElementById('sf-app-'+k); if(x&&x.parentNode) x.parentNode.style.display=HA[k]===false?'none':''; });
     var hint=document.getElementById('sf-perm-hint');
-    if(hint) hint.textContent=!form.fs&&!form.cs&&!form.car?'하나 이상 골라주세요.':'';
-    document.getElementById('sf-fsset').style.display=form.fs?'':'none';
+    if(hint) hint.textContent=!form.fs&&!form.car?'하나 이상 골라주세요.':'';
+    document.getElementById('sf-fsset').style.display=form.fs&&form.group!=='CS'?'':'none';   // 팀·팀장은 FS 팀만
+    var hy=document.getElementById('sf-app-hyg'); if(hy&&hy.parentNode&&form.group==='CS') hy.parentNode.style.display='none';
     document.getElementById('sf-lead-wrap').style.visibility=document.getElementById('sf-team').value!=='0'?'visible':'hidden';
     var pv=document.getElementById('sf-color-preview');
     if(pv&&form.color){ pv.style.background=form.color.bg; pv.style.borderColor=form.color.color; }
     var sum=document.getElementById('sf-sum');
-    if(sum) sum.textContent=deptLabel(form.group)+' · '+[form.fs?'FS':'',form.cs?'CS':'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ');
+    if(sum) sum.textContent=deptLabel(form.group)+' · '+[form.fs?(form.group==='CS'?'CS':'FS'):'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ');
   };
   window.closeStaffModal=function(){ var ov=document.getElementById('staff-modal'); if(ov) ov.classList.remove('open'); };
   window.saveStaffForm=async function(){
     var name=document.getElementById('sf-name').value.trim();
     if(!name){ showToast('이름을 입력해주세요.'); return; }
     var phone=digits(document.getElementById('sf-phone').value);
-    var apps=[]; if(form.fs) apps.push('fs'); if(form.cs) apps.push('cs'); if(form.edit&&(form.fs||form.cs)) apps.push('edit'); if(form.car) apps.push('car'); if(form.hyg) apps.push('hyg');
+    var apps=[]; if(form.fs) apps.push('fs'); if(form.edit&&form.fs) apps.push('edit'); if(form.car) apps.push('car'); if(form.hyg) apps.push('hyg');
     var wantAdmin=!!form.admin, active=document.getElementById('sf-active').checked;
-    if(!apps.length){ showToast('권한을 하나 이상 골라주세요. (FS·CS 사업장 관리 또는 차량 예약)'); return; }
+    if(!apps.length){ showToast('권한을 하나 이상 골라주세요. (사업장 관리 또는 차량 예약)'); return; }
     if(phone.length<10){ showToast('휴대폰 번호를 넣어주세요. 로그인 아이디로 쓰여요.'); return; }
     var myPhone=myPhoneNow();
-    if(phone===myPhone&&apps.indexOf('fs')<0){ showToast('내 계정의 FS 권한은 끌 수 없어요.'); return; }
+    if(phone===myPhone&&apps.indexOf('fs')<0){ showToast('내 계정의 사업장 관리 권한은 끌 수 없어요.'); return; }
     if(phone===myPhone&&!wantAdmin){ showToast('내 계정의 관리자 권한은 끌 수 없어요.'); return; }
     if(phone===myPhone&&!active){ showToast('내 계정은 퇴사 처리할 수 없어요.'); return; }
     var dup=(window.STAFF_ALL||[]).filter(function(x){ return x.id!==editingStaffId&&x.active!==false&&digits(x.phone)===phone; })[0];
@@ -347,8 +348,7 @@ export function initAdmin(ctx){
         if(roles[phone]){ await removeAllowedUser(phone); delete roles[phone]; msg='저장 + 퇴사 처리: 이제 로그인할 수 없어요.'; }
       } else {
         var role=wantAdmin?'admin':'staff';
-        // 볼 수 있는 쪽: FS·CS 둘 다 체크면 both (홈에서 바꿔 보기) / CS만이면 cs / 나머지 fs
-        var dept=form.fs&&form.cs?'both':form.cs?'cs':'fs';
+        var dept=form.group==='CS'?'cs':'fs';   // 자기 팀 = 소속
         var r=await ensureAllowedUser(phone,name,apps,role,dept); ALLOWED_DEPT[phone]=dept;
         roles[phone]=role;
         if(r==='created') msg='저장 + 로그인 번호 등록 완료. 본인이 앱에서 비밀번호를 만들면 돼요.';

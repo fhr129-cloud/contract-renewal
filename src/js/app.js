@@ -875,6 +875,8 @@ async function init() {
     if(currentPage==='support'){ renderCalendar(); renderSupStat(window.supStatTab||'month'); }
     if(currentPage==='dashboard') renderDashboard();
   });
+  // FS/CS 전환 뒤: 보던 화면으로
+  try{ var rp=sessionStorage.getItem('returnPage'); if(rp){ sessionStorage.removeItem('returnPage'); if(rp!=='home'&&(rp!=='admin'||canEditContracts())) goPage(rp); } }catch(e){}
 }
 // ── 로그인 ──────────────────────────
 var _loginPhone='',_isNewUser=false,_appStarted=false;
@@ -947,7 +949,25 @@ window.currentUserRole='staff';
 function isAdmin(){ return window.currentUserRole==='admin'; }
 // '계약 수정' 권한 (팀장 등): 사업장 계약·히스토리 수정, 모든 일정 수정. 직원 관리·홈 설정·백업은 관리자만
 function hasEdit(){ var a=window.currentUserApps; return !!(a&&a.indexOf('edit')>=0); }
-function canEditContracts(){ return isAdmin()||hasEdit(); }
+// 상대 팀 화면을 보는 중이면 보기만 (관리자는 두 팀 다 고침)
+function viewOnly(){ return !isAdmin()&&!!window.myTeam&&getTeam()!==window.myTeam; }
+window.viewOnly=viewOnly;
+function canSwitchTeam(){ return isAdmin()||(window.HOME_APPS||{}).cs===true; }
+function paintTeamSw(){
+  var on=canSwitchTeam(), t=getTeam(), other=viewOnly();
+  document.querySelectorAll('.team-sw').forEach(function(sw){
+    sw.style.display=on?'inline-flex':'none';
+    sw.querySelectorAll('button').forEach(function(b){ var a=b.dataset.t===t; b.classList.toggle('on',a); b.classList.toggle('other',a&&other); });
+  });
+  // 보기만일 때 고치는 버튼 숨김
+  var ro=viewOnly();
+  var rb=document.querySelector('#cal-toolbar-wrap .sx-btn'); if(rb) rb.style.display=ro?'none':'';
+  var eb=document.getElementById('detail-edit-btn'); if(eb) eb.style.display=canEditContracts()?'':'none';
+  var ab=document.getElementById('home-admin-btn'); if(ab) ab.style.display=canEditContracts()?'':'none';
+  var tb=document.getElementById('tab-admin'); if(tb) tb.style.display=canEditContracts()?'flex':'none';
+}
+window.paintTeamSw=paintTeamSw;
+function canEditContracts(){ return isAdmin()||(hasEdit()&&!viewOnly()); }
 window.canEditContracts=canEditContracts;
 window.guardSupportEdit=function(id){
   var s=supports.find(function(x){ return x.id===id; });
@@ -955,6 +975,7 @@ window.guardSupportEdit=function(id){
   return true;
 };
 function canEditSupport(s){
+  if(viewOnly()) return false;   // 상대 팀 일정은 보기만
   if(isAdmin()||hasEdit()) return true;
   if(!s) return false;
   if(s.type==='team') return true;
@@ -994,9 +1015,12 @@ watchAuth(function(user){
       window.currentUserApps=info.apps||null;
       // 팀: 'cs'면 CS 데이터, 'both'(두 팀 관리자)는 고른 팀, 나머지는 FS
       // 직원 관리에서 체크한 대로: FS만 → FS / CS만 → CS / 둘 다 → 홈에서 바꿔 보기
-      var dept=canFs(info)&&hasCs(info)?'both':hasCs(info)?'cs':'fs', team=dept==='cs'?'cs':'fs';
-      if(dept==='both'){ try{ team=localStorage.getItem('fsTeam')==='cs'?'cs':'fs'; }catch(e){} }
-      setTeam(team); window.currentDept=dept; applyTeamUI();
+      // 자기 팀: 직원 관리 소속(운영팀 CS → cs, 나머지 → fs). 예전 데이터는 CS만 체크된 사람도 cs
+      var myTeam=info.dept==='cs'||(hasCs(info)&&!canFs(info))?'cs':'fs';
+      window.myTeam=myTeam;
+      // 보는 팀: 마지막으로 고른 팀 (서로 보기가 꺼져 있으면 아래 applyHomeApps에서 자기 팀으로 되돌림)
+      var team=myTeam; try{ var lt=localStorage.getItem('fsTeam'); if(lt==='cs'||lt==='fs') team=lt; }catch(e){}
+      setTeam(team); window.currentDept=info.role==='admin'?'both':myTeam; applyTeamUI();
       // CS팀은 차량 예약·위생점검을 쓰지 않음
       window._canCar=hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
       applyHomeApps(); listenHomeApps();
@@ -1020,8 +1044,7 @@ function applyTeamUI(){
   var sb=document.getElementById('home-sub-anim'); if(sb) sb.textContent=T+' 사업장 현황 관리 시스템';
   var bl=document.getElementById('home-biz-lbl'); if(bl) bl.textContent=T+' 사업장 현황';
   [].forEach.call(document.querySelectorAll('.team-lbl'), function(e){ e.textContent=T; });
-  var sw=document.getElementById('team-switch');
-  if(sw){ sw.style.display=window.currentDept==='both'?'':'none'; sw.value=getTeam(); }
+  paintTeamSw();
   // CS는 이동급식: 영양사 → 배송기사 (나머지 입력 칸은 FS와 똑같이)
   var cs=getTeam()==='cs';
   var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
@@ -1078,20 +1101,26 @@ window.importCsNames=async function(){
   try{ await importContractNames(CS_NAMES.map(function(n){ return CS_CAT[n]?{name:n,cat:CS_CAT[n]}:n; })); showToast(CS_NAMES.length+'곳을 등록했어요.'); }
   catch(e){ console.error(e); showToast('등록하지 못했어요.'); }
 };
-window.switchTeam=function(v){ try{ localStorage.setItem('fsTeam', v==='cs'?'cs':'fs'); }catch(e){} location.reload(); };
+window.switchTeam=function(v){
+  v=v==='cs'?'cs':'fs'; if(v===getTeam()) return;
+  try{ localStorage.setItem('fsTeam', v); sessionStorage.setItem('returnPage', currentPage==='detail'?'businesses':(currentPage||'')); }catch(e){}
+  location.reload();
+};
 // 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
-var homeApps={}, homeAppsUnsub=null;
+var homeApps={}, homeAppsUnsub=null, homeAppsLoaded=false;
 function applyHomeApps(){
   var car=!!window._canCar&&homeApps.car!==false, hyg=!!window._canHyg&&homeApps.hyg!==false;
   var hl=document.querySelector('a.home-link[href="./car/"]'); if(hl) hl.style.display=car?'':'none';
   var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display=hyg?'':'none';
   if(hyg) startHygCount();
   if(window.renderHomeAppsAdmin) window.renderHomeAppsAdmin();
-  paintCalTeamSw();
+  paintCalTeamSw(); paintTeamSw();
+  // 서로 보기가 꺼졌는데 상대 팀을 보고 있으면 자기 팀으로
+  if(homeAppsLoaded&&!canSwitchTeam()&&window.myTeam&&getTeam()!==window.myTeam) switchTeam(window.myTeam);
 }
 function listenHomeApps(){
   if(homeAppsUnsub) return;
-  homeAppsUnsub=onSnapshot(doc(db,'meta','homeApps'), function(s){ homeApps=s.exists()?s.data():{}; window.HOME_APPS=homeApps; applyHomeApps(); },
+  homeAppsUnsub=onSnapshot(doc(db,'meta','homeApps'), function(s){ homeApps=s.exists()?s.data():{}; window.HOME_APPS=homeApps; homeAppsLoaded=true; applyHomeApps(); },
     function(e){ console.warn('홈 화면 설정', e.code); applyHomeApps(); });
 }
 // apps 필드가 없으면(기존 직원) 모든 앱 허용
@@ -1240,7 +1269,7 @@ window.goDetail=function(id){ if(!id||id==='undefined') return; var s={screen:'d
 window.goDetailByName=function(name){ var c=contracts.find(function(x){ return x.name===name; }); if(c) goDetail(c.id); };
 window.goBackFromDetail=function(){ history.back(); };
 function renderPage(page) {
-  paintCalTeamSw();
+  paintCalTeamSw(); paintTeamSw();
   if(page==='dashboard') renderDashboard();
   if(page==='support'){ renderCalendar(); initSS(); }
   if(page==='businesses') renderBizTab();
@@ -1279,10 +1308,10 @@ function renderDetail(c) {
       '<span class="badge-cat">'+(sp.category||'')+'</span>'+
       '<span style="font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+dateStr+(staffStr?' · '+staffStr:'')+'</span>'+
       '<span style="font-size:12px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px;">'+(sp.content||'')+'</span>'+
-      '<div style="display:flex;gap:4px;flex-shrink:0;">'+
+      (canEditSupport(sp)?'<div style="display:flex;gap:4px;flex-shrink:0;">'+
         '<button class="ibtn" onclick="editSupport(\''+sp.id+'\')" aria-label="수정"><i class="ti ti-edit"></i></button>'+
         '<button class="ibtn del" onclick="delSupportFromDetail(\''+sp.id+'\',\''+c.id+'\')" aria-label="삭제"><i class="ti ti-trash"></i></button>'+
-      '</div>'+
+      '</div>':'')+
     '</div>';
   }).join(''):'<div style="color:#aaa;font-size:13px;padding:12px 0;">지원 이력 없음</div>';
   document.getElementById('detail-body').innerHTML=
@@ -1386,7 +1415,8 @@ var lastStaff=null;
 // 달력 줄·담당자 선택: FS 화면엔 FS 권한, CS 화면엔 CS 권한이 있는 직원
 window.STAFF_TEAM_FILTER=function(s){
   var isCs=(s.group||'')==='CS';   // 달력 줄은 소속으로: 운영팀(CS)은 CS 달력, 나머지는 FS 달력 (차량만 쓰는 사람 제외)
-  return getTeam()==='cs'?(isCs&&(hasCs(s)||hasAppAccess(s,'fs'))):(!isCs&&hasAppAccess(s,'fs'));
+  var main=hasCs(s)||hasAppAccess(s,'fs');   // 사업장 관리 권한
+  return main&&(getTeam()==='cs'?isCs:!isCs);
 };
 function reapplyStaff(){
   if(!lastStaff) return;
@@ -1394,7 +1424,7 @@ function reapplyStaff(){
   var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
   if(currentPage&&!modalOpen) renderPage(currentPage);
 }
-function canSeeOtherCal(){ return window.currentDept==='both'||(window.HOME_APPS||{}).cs===true; }
+function canSeeOtherCal(){ return false; }   // 이제 위쪽 FS/CS 전환으로 대신함
 function paintCalTeamSw(){
   var sw=document.getElementById('cal-team-sw'); if(!sw) return;
   var on=currentPage==='support'&&canSeeOtherCal();
@@ -1566,7 +1596,7 @@ function renderWeekView(){
       var start=s.date.slice(0,10),end=s.dateEnd?s.dateEnd.slice(0,10):start;
       return dStr>=start&&dStr<=end;
     });
-    html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="background:'+(isToday?'#fffdf0':'#FFFDF5')+';"'+(calOther?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\'\')"')+'>'+
+    html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="background:'+(isToday?'#fffdf0':'#FFFDF5')+';"'+((calOther||viewOnly())?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\'\')"')+'>'+
       teamItems.map(function(s){
         return '<div class="week-event" onclick="event.stopPropagation();openCalPopupSingle(\''+s.id+'\')" style="cursor:pointer;background:#FFECEC;color:#A32D2D;font-weight:700;font-size:11px;display:flex;align-items:center;gap:2px;">'+
           '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">'+s.bizName+'</span>'+
@@ -1606,7 +1636,7 @@ function renderWeekView(){
       } else if(getHoliday(dStr)||dow===0){
         cellBg='background:#FDF2F2;';
       }
-      html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="'+cellBg+'"'+(calOther?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\''+staff+'\')"')+'>'+
+      html+='<div class="week-cell'+(isToday?' today-col':'')+'" style="'+cellBg+'"'+((calOther||viewOnly())?'':' onclick="openTypeSelectWithStaff(\''+dStr+'\',\''+staff+'\')"')+'>'+
         items.map(function(s){
           var isPersonal=s.type==='personal';
           var borderColor=getStaffBorderColor(staff);
@@ -1664,7 +1694,7 @@ function supItemHtml(s,dateKey){
   var mealStr=s.meals&&s.meals.length?s.meals.join('/'):'';
   var dateStr=s.date?fmtDate(s.date):'';
   if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+fmtDate(s.dateEnd));
-  var ro=!!s._other;   // 상대 팀 일정: 보기만
+  var ro=!!s._other||viewOnly();   // 상대 팀 일정: 보기만
   var c=ro?null:contracts.find(function(x){ return x.name===s.bizName; });
   var cid=(c&&(!s.type||s.type==='support'))?c.id:'';
   var isPersonal=s.type==='personal',isTeam=s.type==='team';
@@ -1698,7 +1728,7 @@ window.openCalPopup=function(dateKey){
     if(dateKey>=start&&dateKey<=end){ ids[s.id]=true; items.push(s); }
   });
   if(!items.length){
-    if(calOther) return;
+    if(calOther||viewOnly()) return;
     pushModalState();
     openTypeSelect(dateKey);
     return;
@@ -1706,7 +1736,7 @@ window.openCalPopup=function(dateKey){
   var popup=getOrCreatePopup();
   document.getElementById('cal-popup-title').textContent=dateKey+' 일정 ('+items.length+'건)';
   document.getElementById('cal-popup-body').innerHTML=
-    (calOther?'':'<div style="padding:8px 0 12px;">'+
+    ((calOther||viewOnly())?'':'<div style="padding:8px 0 12px;">'+
       '<button class="btn primary sm" onclick="closeCalPopup();openTypeSelect(\''+dateKey+'\')">'+
         '<i class="ti ti-plus"></i> 이 날짜에 등록'+
       '</button>'+
@@ -2144,7 +2174,7 @@ window.renderBizTab=function(){
 // ── 관리자 수정 ──────────────────────────
 window.renderAdmin=function(){
   var searchEl=document.getElementById('admin-search'),q=searchEl?searchEl.value.toLowerCase():'';
-    // 순서: 긴급 → 임박 → 여유 → 자동연장 → (종료일 없음) 지역아동센터 → 고등학교 → 미입력 → 해지
+  // 순서: 긴급 → 임박 → 여유 → 자동연장 → (종료일 없음) 지역아동센터 → 고등학교 → 미입력 → 해지
   var statusOrder={urgent:0,near:1,ok:2,auto:3};
   function rank(c){
     if(c.terminated) return 9;
