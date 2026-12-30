@@ -1341,7 +1341,10 @@ function otherStaffOrder(){
 // 직원 명단은 하나: 소속 '운영팀 (CS)'은 CS 화면에, 나머지는 FS 화면에 (CS를 열기 전에는 모두 FS)
 var lastStaff=null;
 // 달력 줄·담당자 선택: FS 화면엔 FS 권한, CS 화면엔 CS 권한이 있는 직원
-window.STAFF_TEAM_FILTER=function(s){ return getTeam()==='cs'?hasCs(s):hasAppAccess(s,'fs'); };
+window.STAFF_TEAM_FILTER=function(s){
+  var inCs=(s.group||'')==='CS'&&hasCs(s);   // 소속이 운영팀(CS)이고 CS 권한이 있는 사람만 CS 달력
+  return getTeam()==='cs'?inCs:(!inCs&&hasAppAccess(s,'fs'));
+};
 function reapplyStaff(){
   if(!lastStaff) return;
   applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
