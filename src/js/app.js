@@ -164,20 +164,26 @@ function localDateStr(d) {
 
 
 // ── 전화번호 ──────────────────────────
-window.formatPhone = function(input) {
-  var v=input.value.replace(/[^0-9]/g,'');
-  if(v.startsWith('02')){
-    if(v.length<=2) input.value=v;
-    else if(v.length<=5) input.value=v.slice(0,2)+'-'+v.slice(2);
-    else if(v.length<=9) input.value=v.slice(0,2)+'-'+v.slice(2,5)+'-'+v.slice(5);
-    else input.value=v.slice(0,2)+'-'+v.slice(2,6)+'-'+v.slice(6,10);
-  } else {
-    if(v.length<=3) input.value=v;
-    else if(v.length<=6) input.value=v.slice(0,3)+'-'+v.slice(3);
-    else if(v.length<=10) input.value=v.slice(0,3)+'-'+v.slice(3,6)+'-'+v.slice(6);
-    else input.value=v.slice(0,3)+'-'+v.slice(3,7)+'-'+v.slice(7,11);
+// 0000-0000(8자리 대표번호), 02-000-0000, 010-0000-0000
+function phoneFmt(raw){
+  var v=String(raw||'').replace(/[^0-9]/g,'');
+  if(!v) return '';
+  if(v.charAt(0)!=='0'){                       // 1588-0000 같은 대표번호
+    return v.length<=4?v:v.slice(0,4)+'-'+v.slice(4,8);
   }
-};
+  if(v.startsWith('02')){
+    if(v.length<=2) return v;
+    if(v.length<=5) return v.slice(0,2)+'-'+v.slice(2);
+    if(v.length<=9) return v.slice(0,2)+'-'+v.slice(2,5)+'-'+v.slice(5);
+    return v.slice(0,2)+'-'+v.slice(2,6)+'-'+v.slice(6,10);
+  }
+  if(v.length<=3) return v;
+  if(v.length<=6) return v.slice(0,3)+'-'+v.slice(3);
+  if(v.length<=10) return v.slice(0,3)+'-'+v.slice(3,6)+'-'+v.slice(6);
+  return v.slice(0,3)+'-'+v.slice(3,7)+'-'+v.slice(7,11);
+}
+window.phoneFmt=phoneFmt;
+window.formatPhone = function(input) { input.value=phoneFmt(input.value); };
 
 // ── 끼니 칩 (계약 모달) ──────────────────────────
 window.updateChip = function(cb) {
@@ -300,8 +306,8 @@ function contactRowHtml(ct){
   function v(x){ return String(x||'').replace(/"/g,'&quot;'); }
   return '<div class="ct-f">'+
       '<input type="text" placeholder="이름 · 직책" class="contact-name" value="'+v(ct.name)+'">'+
-      '<input type="text" placeholder="연락처" class="contact-phone" value="'+v(ct.phone)+'" oninput="formatPhone(this)">'+
-      '<input type="text" placeholder="대표번호" class="contact-tel" value="'+v(ct.tel)+'" oninput="formatPhone(this)">'+
+      '<input type="text" placeholder="연락처" class="contact-phone" value="'+v(phoneFmt(ct.phone))+'" oninput="formatPhone(this)">'+
+      '<input type="text" placeholder="대표번호" class="contact-tel" value="'+v(phoneFmt(ct.tel))+'" oninput="formatPhone(this)">'+
       '<input type="email" placeholder="이메일" class="contact-email" value="'+v(ct.email)+'">'+
     '</div>'+
     '<button type="button" class="row-del" onclick="removeContactRow(this)" aria-label="삭제">×</button>';
@@ -364,7 +370,7 @@ function setNutritionists(list) {
   data.forEach(function(nt){
     var div=document.createElement('div'); div.className='nutri-row'; div.style.cssText='display:flex;gap:8px;align-items:center;margin-bottom:6px;';
     div.innerHTML='<input type="text" placeholder="'+(getTeam()==='cs'?'이름':'이름 · 직책')+'" class="nutri-name" value="'+(nt.name||'')+'" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
-      '<input type="text" placeholder="연락처" class="nutri-phone" value="'+(nt.phone||'')+'" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
+      '<input type="text" placeholder="연락처" class="nutri-phone" value="'+phoneFmt(nt.phone)+'" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">'+
       '<button type="button" class="row-del" onclick="removeNutriRow(this)" aria-label="삭제">×</button>';
     wrap.appendChild(div);
   });
@@ -1020,7 +1026,7 @@ watchAuth(function(user){
       window.myTeam=myTeam;
       // 보는 팀: 마지막으로 고른 팀 (서로 보기가 꺼져 있으면 아래 applyHomeApps에서 자기 팀으로 되돌림)
       var team=myTeam; try{ var lt=localStorage.getItem('fsTeam'); if(lt==='cs'||lt==='fs') team=lt; }catch(e){}
-      setTeam(team); window.currentDept=info.role==='admin'?'both':myTeam; applyTeamUI();
+      setTeam(team); try{ localStorage.setItem('fsTeam',team); }catch(e){} window.currentDept=info.role==='admin'?'both':myTeam; applyTeamUI();
       // CS팀은 차량 예약·위생점검을 쓰지 않음
       window._canCar=hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
       applyHomeApps(); listenHomeApps();
@@ -1133,7 +1139,13 @@ window.importCsNames=async function(){
 window.switchTeam=function(v){
   v=v==='cs'?'cs':'fs'; if(v===getTeam()) return;
   try{ localStorage.setItem('fsTeam', v); sessionStorage.setItem('returnPage', currentPage==='detail'?'businesses':(currentPage||'')); }catch(e){}
-  location.reload();
+  // 바뀌는 앱 이름을 로고 아래에 먼저 보여주고 다시 열기
+  var old=document.getElementById('splash-screen'); if(old) old.remove();
+  var sp=document.createElement('div'); sp.id='splash-screen';
+  sp.style.cssText='position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;';
+  sp.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;gap:16px;animation:fadeSlideUp .4s cubic-bezier(.22,1,.36,1) forwards;"><img src="./logo.jpg" style="width:220px;object-fit:contain;" onerror="this.style.display=\'none\'"><div style="font-size:18px;font-weight:700;color:#185FA5;">'+(v==='cs'?'CS':'FS')+' 사업장 관리</div></div>';
+  document.body.appendChild(sp);
+  setTimeout(function(){ location.reload(); },500);
 };
 // 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
 var homeApps={}, homeAppsUnsub=null, homeAppsLoaded=false;
@@ -1316,9 +1328,10 @@ function renderDetail(c) {
   var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
   document.getElementById('detail-title').textContent=c.name;
   var contactHtml='';
-  function fmtPhone(p){ return p?'<a href="tel:'+p.replace(/[^0-9]/g,'')+'" style="color:inherit;text-decoration:none;">'+p+'</a>':''; }
-  if(c.contacts&&c.contacts.length) contactHtml=c.contacts.map(function(ct){ return '<div>'+(ct.name||'')+(ct.phone?' · '+fmtPhone(ct.phone):'')+(ct.tel?' · '+fmtPhone(ct.tel):'')+(ct.email?' · <a href="mailto:'+escHtml(ct.email)+'" style="color:#185FA5;">'+escHtml(ct.email)+'</a>':'')+'</div>'; }).join('');
-  else contactHtml=(c.contactName||'-')+(c.contactPhone?' · '+fmtPhone(c.contactPhone):'')+(c.tel?' · '+fmtPhone(c.tel):'');
+  function fmtPhone(p){ return p?'<a href="tel:'+p.replace(/[^0-9]/g,'')+'" style="color:inherit;text-decoration:none;">'+phoneFmt(p)+'</a>':''; }
+  function dotJoin(arr){ return arr.filter(function(x){ return x; }).join(' · '); }
+  if(c.contacts&&c.contacts.length) contactHtml=c.contacts.map(function(ct){ return '<div>'+(dotJoin([escHtml(ct.name||''),fmtPhone(ct.phone),fmtPhone(ct.tel),ct.email?'<a href="mailto:'+escHtml(ct.email)+'" style="color:#185FA5;">'+escHtml(ct.email)+'</a>':''])||'-')+'</div>'; }).join('');
+  else contactHtml=dotJoin([c.contactName||'',fmtPhone(c.contactPhone),fmtPhone(c.tel)])||'-';
   var h=historyData.find(function(x){ return x.contractId===c.id; });
   var histHtml=h&&h.records&&h.records.length?h.records.map(function(r,i){
     var isCurrent=i===h.records.length-1,label=i===0?'최초':i+'차';
@@ -1349,7 +1362,7 @@ function renderDetail(c) {
     (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">구분</span><span class="detail-val">'+(CAT_LABEL[c.cat]||'산업체')+'</span></div>':'')+
     '<div class="detail-row"><span class="detail-label">소재지</span><span class="detail-val">'+(c.addr||'-')+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">담당자</span><span class="detail-val">'+contactHtml+'</span></div>'+
-    (getTeam()==='cs'?'':'<div class="detail-row"><span class="detail-label">담당영양사</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>')+
+    (getTeam()==='cs'?'':'<div class="detail-row"><span class="detail-label">담당영양사</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return dotJoin([nt.name||'',fmtPhone(nt.phone)])||'-'; }).join('<br>'):'-')+'</span></div>')+
     (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">담당 직원</span><span class="detail-val">'+(c.resp||'-')+'</span></div>'
       :'<div class="detail-row"><span class="detail-label">팀/책임</span><span class="detail-val">'+(c.team?c.team+'팀':'-')+' / '+(c.resp||'-')+'</span></div>')+
     '</div>'+
