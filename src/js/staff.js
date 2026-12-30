@@ -41,7 +41,10 @@ function attr(s){ return String(s==null?'':s).replace(/'/g,'').replace(/"/g,'');
 
 // list: Firestore에서 온 전체 직원(퇴사자 포함). 화면에는 재직자만.
 export function applyStaff(list){
-  var all=(list||[]).slice().sort(function(a,b){ return (a.order||99)-(b.order||99)||a.name.localeCompare(b.name,'ko'); });
+    // 직원관리와 같은 순서: 소속(운영 FS → CS → 지원 → 관리 → 영업) 순, 소속 안에서는 정한 순서대로
+  var GR=['운영','CS','지원','관리','영업'];
+  function gr(s){ var i=GR.indexOf(s.group||'운영'); return i<0?GR.length:i; }
+  var all=(list||[]).slice().sort(function(a,b){ return gr(a)-gr(b)||(a.order||99)-(b.order||99)||a.name.localeCompare(b.name,'ko'); });
   // FS 화면(담당자 선택 등)에는 FS를 쓰는 재직자만. 차량 전용 직원은 빠진다.
   var tf=window.STAFF_TEAM_FILTER;   // FS/CS 화면별로 보일 직원 (소속으로 구분)
   var active=all.filter(function(s){ return s.active!==false&&(tf?tf(s):hasApp(s,'fs')); });
