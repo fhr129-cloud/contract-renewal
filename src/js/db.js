@@ -72,7 +72,11 @@ export function addContract(data) {
 // 사업장 이름만 여러 개 한 번에 등록 (CS 처음 시작할 때)
 export async function importContractNames(names){
   var batch=writeBatch(db);
-  names.forEach(function(n){ batch.set(doc(collection(db,C('contracts'))), { name:sanitize(n), createdAt: serverTimestamp(), updatedAt: serverTimestamp() }); });
+  names.forEach(function(n){
+    var o=typeof n==='string'?{name:n}:n, d={ name:sanitize(o.name), createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+    if(o.cat) d.cat=o.cat;
+    batch.set(doc(collection(db,C('contracts'))), d);
+  });
   await batch.commit();
 }
 

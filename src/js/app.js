@@ -1025,7 +1025,9 @@ function applyTeamUI(){
   // CS는 이동급식: 영양사 → 배송기사 (나머지 입력 칸은 FS와 똑같이)
   var cs=getTeam()==='cs';
   var ln=document.getElementById('lbl-nutri'); if(ln) ln.textContent=cs?'배송기사':'담당 영양사';
-  var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 · 배송기사 검색...':'사업장명 · 영양사명 검색...';
+  var bs=document.getElementById('biz-search'); if(bs) bs.placeholder=cs?'사업장명 검색...':'사업장명 · 영양사명 검색...';
+  var ln2=document.getElementById('lbl-nutri'); if(ln2&&ln2.closest('.form-group')) ln2.closest('.form-group').style.display=cs?'none':'';   // CS는 배송기사 입력 없음
+  var fc=document.getElementById('fg-cat'); if(fc) fc.style.display=cs?'':'none';
   // 관리자는 한 명(FS·CS 둘 다): 직원 관리·홈 화면 설정은 어느 쪽에서든 같은 명단·설정
   var hd=document.getElementById('home-biz-desc'); if(hd) hd.textContent=cs?'전체 · 담당별 · 지도':'팀별 · 책임별 · 지도';
   var rb=document.querySelector('.tab-btn[onclick="setBizTab(\'resp\')"]'); if(rb) rb.textContent=cs?'담당별':'책임별';
@@ -1034,20 +1036,39 @@ function applyTeamUI(){
   window.STAFF_RESP_FILTER=cs?function(){ return true; }:null;
   var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
   var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
-  var fr=document.getElementById('fg-resp'); if(fr) fr.style.gridColumn=cs?'1/-1':'';   // CS는 팀 칸이 없어서 담당을 한 줄로 → 시작일·종료일이 같은 줄
 }
 // CS 사업장 이름 한 번에 등록 (CS 사업장이 하나도 없을 때만 관리자 화면에 나타남)
 var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장", "엔코스2공장", "아토텍코리아", "장원에스알", "㈜영재모터스", "나노테크미쿠니", "투원포장(서브원內)", "판토스(서브원內)", "컴투게더(서브원內)", "에쓰씨엠 컴퍼니(서브원內)", "이루케미칼(서브원內)", "럭키로지스(서브원內)", "오피스디포", "CJ대한통운", "맥서브(고렴)", "알앤알(고렴)", "코스맥스(고렴)", "발렉스코리아(2공장)", "(오산)삼천리 모터스 (동탄BMW서비스센터)", "인테그리스 코리아", "쥴릭파마코리아㈜", "유안에이치알", "성원시스텍", "삼성제약", "대웅바이오", "델콤", "(주)코디", "놀이터컴퍼니", "유니젯", "(주)화이트생명과학", "디인엔티(향남)", "제이디아이", "티오에스", "한국케이밸브", "신세계코스매틱", "삼원코로넷", "티오케이", "진영정기", "케이에스팩", "시디즈", "디엘(안성, 천안)", "Jy로지스", "한길설비(에이렘)", "우진로지스", "파란구슬", "안중방정환", "안중푸른학교", "현덕언더스쿨", "해피홈방정환", "서평택방정환", "평택청소년문화센터", "세인트폴프랩동탄", "화성고", "삼괴고", "두레자연고", "발안바이오과학고", "동탄국제고", "평택고", "신한고", "병점고", "현화고", "뽀득화성센터"];
+// CS 구분: 지역아동센터·고등학교 (계약기간 없어도 됨). 없으면 산업체
+var CS_CAT={"파란구슬": "center", "안중방정환": "center", "안중푸른학교": "center", "현덕언더스쿨": "center", "해피홈방정환": "center", "서평택방정환": "center", "평택청소년문화센터": "center", "세인트폴프랩동탄": "center", "화성고": "school", "삼괴고": "school", "두레자연고": "school", "발안바이오과학고": "school", "동탄국제고": "school", "평택고": "school", "신한고": "school", "병점고": "school", "현화고": "school"};
+var CAT_LABEL={center:'지역아동센터',school:'고등학교'};
+function catOf(c){ return getTeam()==='cs'&&c&&CAT_LABEL[c.cat]?c.cat:''; }
+function catBadge(c){ var k=catOf(c); return k?'<span class="badge cat-'+k+'">'+CAT_LABEL[k]+'</span>':''; }
+window.csCatChanged=function(){
+  var cat=getTeam()==='cs'?document.getElementById('f-cat').value:'';
+  var l=document.getElementById('lbl-end'); if(l) l.textContent=cat?'계약 종료일':'계약 종료일 *';
+};
+window.applyCsCats=async function(){
+  var list=contracts.filter(function(c){ return CS_CAT[c.name]&&!c.cat; });
+  if(!list.length) return;
+  try{ for(var i=0;i<list.length;i++) await updateContract(list[i].id,{cat:CS_CAT[list[i].name]}); showToast(list.length+'곳 구분을 지정했어요.'); }
+  catch(e){ console.error(e); showToast('구분 지정에 실패했어요.'); }
+};
 function paintCsImport(){
   var card=document.getElementById('cs-import-card'); if(!card) return;
   var on=getTeam()==='cs'&&isAdmin()&&!contracts.length;
-  card.style.display=on?'flex':'none';
+  // 이미 이름만 등록된 곳: 아동센터·고등학교 구분이 비어 있으면 한 번에 지정하는 버튼으로
+  var need=getTeam()==='cs'&&isAdmin()&&contracts.length?contracts.filter(function(c){ return CS_CAT[c.name]&&!c.cat; }).length:0;
+  card.style.display=(on||need)?'flex':'none';
+  var t=card.querySelector('span'), b=card.querySelector('button');
+  if(need&&!on){ if(t) t.textContent='지역아동센터·고등학교 '+need+'곳 구분 지정'; if(b){ b.textContent='지정'; b.setAttribute('onclick','applyCsCats()'); } }
+  else{ if(t) t.innerHTML='CS 사업장 이름 <span id="cs-import-n"></span>곳 등록'; if(b){ b.textContent='등록'; b.setAttribute('onclick','importCsNames()'); } }
   var n=document.getElementById('cs-import-n'); if(n) n.textContent=CS_NAMES.length;
 }
 window.importCsNames=async function(){
   if(getTeam()!=='cs'||contracts.length) return;
   if(!confirm('CS 사업장 '+CS_NAMES.length+'곳을 이름만 등록할까요?')) return;
-  try{ await importContractNames(CS_NAMES); showToast(CS_NAMES.length+'곳을 등록했어요.'); }
+  try{ await importContractNames(CS_NAMES.map(function(n){ return CS_CAT[n]?{name:n,cat:CS_CAT[n]}:n; })); showToast(CS_NAMES.length+'곳을 등록했어요.'); }
   catch(e){ console.error(e); showToast('등록하지 못했어요.'); }
 };
 window.switchTeam=function(v){ try{ localStorage.setItem('fsTeam', v==='cs'?'cs':'fs'); }catch(e){} location.reload(); };
@@ -1259,10 +1280,10 @@ function renderDetail(c) {
   }).join(''):'<div style="color:#aaa;font-size:13px;padding:12px 0;">지원 이력 없음</div>';
   document.getElementById('detail-body').innerHTML=
     '<div class="detail-section">'+
-    '<div class="detail-row"><span class="detail-label">계약 상태</span><div class="detail-val" style="display:flex;align-items:center;gap:8px;">'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span><span style="color:#A32D2D;font-weight:500;">'+fmtDate(c.endDate)+' 해지</span>':c.terminated?'<span class="badge urgent">해지</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span><span style="color:'+col+';font-weight:500;">'+dDayLabel(d)+'</span>')+'</div></div>'+
+    '<div class="detail-row"><span class="detail-label">계약 상태</span><div class="detail-val" style="display:flex;align-items:center;gap:8px;">'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span><span style="color:#A32D2D;font-weight:500;">'+fmtDate(c.endDate)+' 해지</span>':c.terminated?'<span class="badge urgent">해지</span>':(catOf(c)&&!c.endDate)?catBadge(c):'<span class="badge '+s+'">'+STATUS_META[s].label+'</span><span style="color:'+col+';font-weight:500;">'+dDayLabel(d)+'</span>'+catBadge(c))+'</div></div>'+
     '<div class="detail-row"><span class="detail-label">소재지</span><span class="detail-val">'+(c.addr||'-')+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">담당자</span><span class="detail-val">'+contactHtml+'</span></div>'+
-    '<div class="detail-row"><span class="detail-label">'+(getTeam()==='cs'?'배송기사':'담당영양사')+'</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>'+
+    (getTeam()==='cs'?'':'<div class="detail-row"><span class="detail-label">담당영양사</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>')+
     (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">담당 직원</span><span class="detail-val">'+(c.resp||'-')+'</span></div>'
       :'<div class="detail-row"><span class="detail-label">팀/책임</span><span class="detail-val">'+(c.team?c.team+'팀':'-')+' / '+(c.resp||'-')+'</span></div>')+
     '</div>'+
@@ -1818,7 +1839,7 @@ window.selectSS=function(name){
   var drvW=document.getElementById('sup-driver-wrap');
   if(getTeam()==='cs'){
     // CS: 사업장의 배송기사를 기본으로 채움 (그날만 다르면 여기서 고침)
-    if(drvW) drvW.style.display=name?'':'none';
+    if(drvW) drvW.style.display='none';   // CS 배송기사 입력은 안 씀
     var dv=document.getElementById('sup-driver');
     if(dv) dv.value=c&&c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(n){ return n.name+(n.phone?' '+n.phone:''); }).join(', '):'';
     var ne=document.getElementById('sup-nutri-info'); if(ne) ne.style.display='none';
@@ -1927,13 +1948,13 @@ function bizCard(c){
   var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
   var isUrgent=s==='urgent';
   return '<div class="biz-card'+(isUrgent?' urgent-card':'')+'" onclick="goDetail(\''+c.id+'\')">' +
-    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</div>'+
+    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':catOf(c)?catBadge(c):!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</div>'+
     '<div class="biz-info">'+
       '<div class="biz-info-row"><i class="ti ti-map-pin"></i><span>'+(c.addr||'-')+'</span></div>'+
       (currentBizTab==='team'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':'')+(c.resp?'<div class="biz-info-row"><i class="ti ti-user-check"></i><span>'+c.resp+'</span></div>':''):'')+
       (currentBizTab==='resp'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':''):'')+
     '</div>'+
-    '<div class="biz-bottom"><span>'+fmtDate(c.endDate)+'</span><span style="font-weight:500;color:'+col+'">'+dDayLabel(d)+'</span></div>'+
+    ((catOf(c)&&!c.endDate)?'':'<div class="biz-bottom"><span>'+fmtDate(c.endDate)+'</span><span style="font-weight:500;color:'+col+'">'+dDayLabel(d)+'</span></div>')+
     '</div>';
 }
 window.setBizTab=function(tab){
@@ -1966,8 +1987,12 @@ window.renderBizTab=function(){
   if(getTeam()==='cs'&&(currentBizTab==='team'||currentBizTab==='resp')){
     // CS: 팀 구분 없이 '전체' 한 목록 / '책임별'은 등록된 책임자 이름대로 묶음
     if(currentBizTab==='team'){
-      var all=filtered.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
-      el.innerHTML='<div class="resp-layout">'+all.map(bizCard).join('')+'</div>';
+      // 구분별로 세 칸: 산업체 / 지역아동센터 / 고등학교
+      var cats=[['','산업체','blue'],['center','지역아동센터','green'],['school','고등학교','amber']];
+      el.innerHTML='<div class="resp-layout">'+cats.map(function(k){
+        var list=filtered.filter(function(c){ return (CAT_LABEL[c.cat]?c.cat:'')===k[0]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
+        return '<div><div class="team-header '+k[2]+'" onclick="toggleTeam(\'cat'+k[0]+'\')">'+k[1]+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body open" id="cat'+k[0]+'">'+list.map(bizCard).join('')+'</div></div>';
+      }).join('')+'</div>';
       return;
     }
     var groups={}; filtered.forEach(function(c){ var r=c.resp||''; (groups[r]=groups[r]||[]).push(c); });
@@ -2123,7 +2148,7 @@ window.renderAdmin=function(){
   tbody.innerHTML=rows.map(function(c){
     var s=calcStatus(c),d=dDiff(c.endDate);
     return '<tr onclick="openEditModal(\''+c.id+'\')" style="'+(c.terminated?'opacity:0.5;':'')+'">' +
-      '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
+      '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':catOf(c)?catBadge(c):!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
       '<td style="font-weight:500;">'+c.name+'</td>'+
       '<td>'+fmtDate(c.endDate)+'</td>'+
       '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated?'-':dDayLabel(d))+'</td>'+
@@ -2192,6 +2217,7 @@ window.openAddModal=function(){
   setContacts([{name:'',phone:'',tel:''}]);
   setMeals(null); setNutritionists([]);
   document.getElementById('f-vatIncl').checked=false;
+  document.getElementById('f-cat').value=''; csCatChanged();
   ymdEnhance(document.getElementById('modal-overlay'));
   switchModalTab('basic');
   document.getElementById('tab-hist-btn').style.display='none';
@@ -2239,6 +2265,7 @@ window.openEditModal=function(id){
     if(hint) hint.remove();
   }
   document.getElementById('f-vatIncl').checked=!!c.vatIncl;
+  document.getElementById('f-cat').value=CAT_LABEL[c.cat]?c.cat:''; csCatChanged();
   ymdEnhance(document.getElementById('modal-overlay'));
   document.getElementById('modal-overlay').classList.add('open');
   pushModalState();
@@ -2246,7 +2273,8 @@ window.openEditModal=function(id){
 window.closeModal=function(){ document.getElementById('modal-overlay').classList.remove('open'); };
 window.saveContract=async function(){
   var name=document.getElementById('f-name').value.trim(),endDate=document.getElementById('f-endDate').value;
-  if(!name||!endDate){ showToast('사업장명과 종료일은 필수입니다.'); return; }
+  var csCat=getTeam()==='cs'?document.getElementById('f-cat').value:'';   // 아동센터·고등학교는 종료일 없어도 됨
+  if(!name||(!endDate&&!csCat)){ showToast('사업장명과 종료일은 필수입니다.'); return; }
   var contacts=getContacts(),meals=getMeals(),addr=document.getElementById('f-addr').value.trim();
     var prevC=editingId?contracts.find(function(x){ return x.id===editingId; }):null;
   var lat=prevC&&prevC.lat!=null?prevC.lat:null,lng=prevC&&prevC.lng!=null?prevC.lng:null;
@@ -2264,6 +2292,7 @@ window.saveContract=async function(){
   }
   var data={name:name,addr:addr,contacts:contacts,contactName:contacts.length?contacts[0].name:'',contactPhone:contacts.length?contacts[0].phone:'',tel:contacts.length?contacts[0].tel:'',team:parseInt(document.getElementById('f-team').value)||1,resp:document.getElementById('f-resp').value,startDate:document.getElementById('f-startDate').value,endDate:endDate,price:parseInt(document.getElementById('f-price').value)||0,priceType:document.getElementById('f-priceType').value,meals:meals,avgMeals:parseInt(document.getElementById('f-avgMeals').value)||0,autoRenew:true,note:document.getElementById('f-note').value.trim(),lat:lat,lng:lng,nutritionists:getNutritionists()};
   data.vatIncl=!!document.getElementById('f-vatIncl').checked;
+  if(getTeam()==='cs') data.cat=csCat;
   // 월평균식수 = 끼니별 식수 합 (끼니별을 안 넣었으면 예전 값 유지)
   var cntSum=Object.keys(meals.counts||{}).reduce(function(t,k){ return t+(meals.counts[k]||0); },0);
   data.avgMeals=cntSum||(prevC&&prevC.avgMeals)||0;

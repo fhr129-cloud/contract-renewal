@@ -46,7 +46,8 @@ function renderDashboard() {
   var todayEl=document.getElementById('dash-today');
   if(todayEl) todayEl.textContent=now.getFullYear()+'년 '+(now.getMonth()+1)+'월 '+now.getDate()+'일 ('+days[now.getDay()]+')';
   var counts={total:contracts.length,urgent:0,near:0,ok:0,auto:0};
-  contracts.forEach(function(c){ if(c.terminated) return; var s=calcStatus(c); if(s==='urgent') counts.urgent++; else if(s==='near') counts.near++; else if(s==='auto') counts.auto++; else counts.ok++; });
+  contracts.forEach(function(c){ if(c.terminated||!c.endDate) return; var s=calcStatus(c);   // 종료일 없는 곳(아동센터·고등학교 등)은 상태 칸에서 뺌
+    if(s==='urgent') counts.urgent++; else if(s==='near') counts.near++; else if(s==='auto') counts.auto++; else counts.ok++; });
   function mk(id,cls,icon,label,count) {
     var el=document.getElementById(id); if(!el) return;
     el.innerHTML='<div class="kpi-num stat-val '+cls+'">'+count+'</div><div class="kpi-lbl">'+label+'</div>';
@@ -394,7 +395,7 @@ window.toggleDashCard=function(el,filter) {
   document.querySelectorAll('.stat-card,.kpi-cell').forEach(function(c){ c.classList.remove('active-card'); });
   el.classList.add('active-card');
   var labels={all:'전체 사업장',urgent:'긴급 (D-30)',near:'임박 (D-90)',auto:'자동연장',ok:'여유'};
-  var list=contracts.filter(function(c){ if(c.terminated) return false; var s=calcStatus(c); return filter==='all'?true:s===filter; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
+  var list=contracts.filter(function(c){ if(c.terminated) return false; if(filter!=='all'&&!c.endDate) return false; var s=calcStatus(c); return filter==='all'?true:s===filter; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
   var now2=new Date(),todayStr2=localDateStr(now2);
   var threeMonthsAgo=new Date(now2); threeMonthsAgo.setMonth(threeMonthsAgo.getMonth()-3);
   var threeStr=localDateStr(threeMonthsAgo);
