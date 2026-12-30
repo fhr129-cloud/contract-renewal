@@ -1084,8 +1084,37 @@ window.applyCsCats=async function(){
   try{ for(var i=0;i<list.length;i++) await updateContract(list[i].id,{cat:CS_CAT[list[i].name]}); showToast(list.length+'곳 구분을 지정했어요.'); }
   catch(e){ console.error(e); showToast('구분 지정에 실패했어요.'); }
 };
+// 회사명 (주) 표기 통일: ㈜·주식회사·뒤에 붙은 (주) → 앞에 (주)
+function normCorp(n){
+  var s=String(n||'').trim();
+  if(!/\(주\)|㈜|주식회사/.test(s)) return s;
+  return '(주)'+s.replace(/\(주\)|㈜|주식회사/g,'').replace(/\s+/g,' ').trim();
+}
+window.normCorp=normCorp;
+function corpTodo(){ return contracts.filter(function(c){ return normCorp(c.name)!==c.name; }); }
+window.applyCorpNames=async function(){
+  var list=corpTodo(); if(!list.length) return;
+  if(!confirm('회사명 '+list.length+'곳의 (주) 표기를 통일할까요?\n'+list.map(function(c){ return c.name+' → '+normCorp(c.name); }).join('\n'))) return;
+  try{
+    for(var i=0;i<list.length;i++){
+      var c=list[i],nn=normCorp(c.name),old=c.name;
+      await updateContract(c.id,{name:nn});
+      var sp=supports.filter(function(x){ return x.bizName===old; });
+      for(var j=0;j<sp.length;j++) await updateSupportBizName(sp[j].id,nn);
+      await updateHistoryName(c.id,nn);
+    }
+    showToast(list.length+'곳을 바꿨어요.');
+  }catch(e){ console.error(e); showToast('바꾸기에 실패했어요.'); }
+};
 function paintCsImport(){
   var card=document.getElementById('cs-import-card'); if(!card) return;
+  var corp=isAdmin()&&!viewOnly()?corpTodo().length:0;
+  if(corp){
+    card.style.display='flex';
+    card.querySelector('span').textContent='회사명 (주) 표기 '+corp+'곳 통일';
+    var bb=card.querySelector('button'); bb.textContent='통일'; bb.setAttribute('onclick','applyCorpNames()');
+    return;
+  }
   var on=getTeam()==='cs'&&isAdmin()&&!contracts.length;
   // 이미 이름만 등록된 곳: 아동센터·고등학교 구분이 비어 있으면 한 번에 지정하는 버튼으로
   var need=getTeam()==='cs'&&isAdmin()&&contracts.length?contracts.filter(function(c){ return CS_CAT[c.name]&&!c.cat; }).length:0;
@@ -2013,6 +2042,19 @@ window.toggleTeam=function(id){
   var icon=body.previousElementSibling.querySelector('.toggle-icon');
   if(icon) icon.style.transform=body.classList.contains('open')?'rotate(180deg)':'';
 };
+// 사업장 현황 정렬: 관리 목록과 같은 순서 (긴급→임박→여유→자동연장→아동센터→고등학교→미입력), 같으면 종료일·이름
+function bizRank(c){
+  if(c.terminated) return 9;
+  if(!c.endDate){ var k=catOf(c); return k==='center'?5:k==='school'?6:7; }
+  var o={urgent:0,near:1,ok:2,auto:3}[calcStatus(c)]; return o!==undefined?o:8;
+}
+function corpKey(n){ return String(n||'').replace(/\(주\)|㈜|주식회사/g,'').trim(); }
+function bizSort(a,b){
+  var d=bizRank(a)-bizRank(b); if(d) return d;
+  if(a.endDate&&b.endDate&&a.endDate!==b.endDate) return new Date(a.endDate)-new Date(b.endDate);
+  return corpKey(a.name).localeCompare(corpKey(b.name),'ko');
+}
+window.bizSort=bizSort;
 window.renderBizTab=function(){
   var q=(document.getElementById('biz-search')?document.getElementById('biz-search').value:'').toLowerCase();
   var el=document.getElementById('biz-content'); if(!el) return;
@@ -2030,8 +2072,8 @@ window.renderBizTab=function(){
       // 구분별로 세 칸: 산업체 / 지역아동센터 / 고등학교
       var cats=[['','산업체','blue'],['center','지역아동센터','purple'],['school','고등학교','teal']];
       el.innerHTML='<div class="resp-layout">'+cats.map(function(k){
-        var list=filtered.filter(function(c){ return (CAT_LABEL[c.cat]?c.cat:'')===k[0]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
-        return '<div><div class="team-header '+k[2]+'" onclick="toggleTeam(\'cat'+k[0]+'\')">'+k[1]+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body open" id="cat'+k[0]+'">'+list.map(bizCard).join('')+'</div></div>';
+        var list=filtered.filter(function(c){ return (CAT_LABEL[c.cat]?c.cat:'')===k[0]; }).sort(bizSort);
+        return '<div><div class="team-header '+k[2]+'" onclick="toggleTeam(\'cat'+k[0]+'\')">'+k[1]+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&list.length?' open':'')+'" id="cat'+k[0]+'">'+list.map(bizCard).join('')+'</div></div>';
       }).join('')+'</div>';
       return;
     }
@@ -2040,15 +2082,15 @@ window.renderBizTab=function(){
     if(groups['']) keys.push('');
     var cols=['blue','green','amber'];
     el.innerHTML='<div class="resp-layout">'+keys.map(function(r,i){
-      var rid='crb'+i, list=groups[r].sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
+      var rid='crb'+i, list=groups[r].sort(bizSort);
       return '<div><div class="team-header '+cols[i%3]+'" onclick="toggleTeam(\''+rid+'\')"><i class="ti ti-user"></i> '+(r||'미지정')+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&list.length?' open':'')+'" id="'+rid+'">'+list.map(bizCard).join('')+'</div></div>';
     }).join('')+'</div>';
     return;
   }
   if(currentBizTab==='team'){
-    var t1=filtered.filter(function(c){ return c.team===1; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
-    var t2=filtered.filter(function(c){ return c.team===2; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
-    var t3=filtered.filter(function(c){ return c.team===3; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
+    var t1=filtered.filter(function(c){ return c.team===1; }).sort(bizSort);
+    var t2=filtered.filter(function(c){ return c.team===2; }).sort(bizSort);
+    var t3=filtered.filter(function(c){ return c.team===3; }).sort(bizSort);
     el.innerHTML='<div class="team-layout team-layout-3">'+
       '<div><div class="team-header blue" onclick="toggleTeam(\'t1\')"><i class="ti ti-users"></i> 1팀 — '+teamLead(1)+' <span>'+t1.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t1.length?' open':'')+'" id="t1">'+t1.map(bizCard).join('')+'</div></div>'+
      '<div><div class="team-header green" onclick="toggleTeam(\'t2\')"><i class="ti ti-users"></i> 2팀 — '+teamLead(2)+' <span>'+t2.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t2.length?' open':'')+'" id="t2">'+t2.map(bizCard).join('')+'</div></div>'+
@@ -2066,7 +2108,7 @@ window.renderBizTab=function(){
     var ro=['이소영 주임','김상준 주임','견병록 매니저'],rc=['blue','green','amber'];
     var html='<div class="resp-layout">';
     ro.forEach(function(r,i){
-      var rid='rb'+i,list=filtered.filter(function(c){ return c.resp===r; }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
+      var rid='rb'+i,list=filtered.filter(function(c){ return c.resp===r; }).sort(bizSort);
       html+='<div><div class="team-header '+rc[i]+'" onclick="toggleTeam(\''+rid+'\')"><i class="ti ti-user"></i> '+r+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&list.length?' open':'')+'" id="'+rid+'">'+list.map(bizCard).join('')+'</div></div>';
     });
     el.innerHTML=html+'</div>';
@@ -2184,7 +2226,7 @@ window.renderAdmin=function(){
   var rows=contracts.filter(function(c){ return !q||c.name.toLowerCase().includes(q); }).sort(function(a,b){
     var d=rank(a)-rank(b); if(d) return d;
     if(a.endDate&&b.endDate&&a.endDate!==b.endDate) return new Date(a.endDate)-new Date(b.endDate);
-    return a.name.localeCompare(b.name,'ko');
+    return corpKey(a.name).localeCompare(corpKey(b.name),'ko');
   });
   var el=document.getElementById('admin-count'); if(el) el.textContent=rows.length+'건';
   var tbody=document.getElementById('admin-tbody'); if(!tbody) return;
@@ -2315,7 +2357,7 @@ window.openEditModal=function(id){
 };
 window.closeModal=function(){ document.getElementById('modal-overlay').classList.remove('open'); };
 window.saveContract=async function(){
-  var name=document.getElementById('f-name').value.trim(),endDate=document.getElementById('f-endDate').value;
+  var name=normCorp(document.getElementById('f-name').value),endDate=document.getElementById('f-endDate').value;
   var csCat=getTeam()==='cs'?document.getElementById('f-cat').value:'';   // 아동센터·고등학교는 종료일 없어도 됨
   if(!name||(!endDate&&!csCat)){ showToast('사업장명과 종료일은 꼭 넣어주세요.'); return; }
   var contacts=getContacts(),meals=getMeals(),addr=document.getElementById('f-addr').value.trim();

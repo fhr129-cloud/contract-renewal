@@ -81,10 +81,7 @@ function renderDashboard() {
       '</div>';
   }).join('');
   var auC=document.getElementById('dash-auto-count'); if(auC) auC.textContent=autoList.length+'건';
-  // 0건인 상자는 숨김
-  [['sec-auto',autoList.length],['sec-this',thisList.length],['sec-next',nextList.length]].forEach(function(x){
-    var el=document.getElementById(x[0]); if(el) el.style.display=x[1]?'':'none';
-  });
+  if(auEl&&!autoList.length) auEl.innerHTML='<div style="color:#aaa;font-size:12px;padding:12px 0;">없음</div>';
   applyDashOpen();
   // 최근 계약 업데이트
   
