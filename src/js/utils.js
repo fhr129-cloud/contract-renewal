@@ -52,8 +52,8 @@ export function monthLabel(key) {
 }
 
 export function dDayLabel(d) {
-  if (isNaN(d)) return '종료일 미입력';
-  if (d < 0) return 'D+' + Math.abs(d) + ' (자동연장)';
+  if (isNaN(d)) return '미입력';
+  if (d < 0) return 'D+' + Math.abs(d);
   if (d === 0) return 'D-day';
   return 'D-' + d;
 }

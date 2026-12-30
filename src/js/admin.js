@@ -39,7 +39,7 @@ export function initAdmin(ctx){
     var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
     XLSX.utils.book_append_sheet(wb,ws,'계약현황');
     XLSX.writeFile(wb,(isCS?'CS':'FS')+'사업장현황_'+new Date().toISOString().slice(0,10)+'.xlsx');
-    showToast('엑셀 저장되었습니다.');
+    showToast('엑셀로 저장했어요.');
   };
 
   window.downloadBackup=async function(){
@@ -245,7 +245,6 @@ export function initAdmin(ctx){
       h+='<div class="staff-grp'+(openGroups._retired?' open':'')+'" style="opacity:.8"><button type="button" class="staff-grp-h" onclick="toggleStaffGroup(\'_retired\')"><span class="dot" style="background:#bbb"></span>퇴사 · 비활성 <span class="cnt">'+retired.length+'명</span><i class="ti ti-chevron-down"></i></button>'+
         '<div class="staff-grp-b"><div class="staff-list">'+retired.map(function(s){ return row(s,false); }).join('')+'</div></div></div>';
     }
-    h+='<div class="staff-hint">소속을 누르면 펼쳐져요. 이 순서대로 일정 담당자 목록에 나와요.</div>';
     el.innerHTML=h;
     // 드래그로 순서 바꾸기 (순서 바꾸기 모드에서만, 휴대폰은 손잡이를 잠깐 눌러야 움직임)
     sortables.forEach(function(x){ try{ x.destroy(); }catch(e){} }); sortables=[];
@@ -302,8 +301,7 @@ export function initAdmin(ctx){
     var HA=window.HOME_APPS||{};   // 홈에서 끈 앱은 권한 체크도 숨김
     ['car','hyg'].forEach(function(k){ var x=document.getElementById('sf-app-'+k); if(x&&x.parentNode) x.parentNode.style.display=HA[k]===false?'none':''; });
     var hint=document.getElementById('sf-perm-hint');
-    if(hint) hint.textContent=form.admin?'관리자: 계약 수정·직원 관리·모든 일정과 차량 예약을 고칠 수 있어요.'
-      :(!form.fs&&!form.cs&&!form.car?'하나 이상 골라주세요.':!form.fs&&!form.cs?'사업장·일정 데이터는 볼 수 없어요.':'');
+    if(hint) hint.textContent=!form.fs&&!form.cs&&!form.car?'하나 이상 골라주세요.':'';
     document.getElementById('sf-fsset').style.display=form.fs?'':'none';
     document.getElementById('sf-lead-wrap').style.visibility=document.getElementById('sf-team').value!=='0'?'visible':'hidden';
     var pv=document.getElementById('sf-color-preview');
@@ -340,7 +338,7 @@ export function initAdmin(ctx){
     };
     try{
       await saveStaff(editingStaffId,data);
-      var msg='저장되었습니다.';
+      var msg='저장했어요.';
       // 번호를 바꿨으면 예전 번호의 로그인은 막음
       var oldPhone=old?digits(old.phone):'';
       if(oldPhone&&oldPhone!==phone&&oldPhone!==myPhone){ await removeAllowedUser(oldPhone); delete roles[oldPhone]; }
@@ -365,7 +363,7 @@ export function initAdmin(ctx){
     var s=(window.STAFF_ALL||[]).filter(function(x){ return x.id===editingStaffId; })[0], p=s?digits(s.phone):'';
     if(p&&p===myPhoneNow()){ showToast('내 계정은 삭제할 수 없어요.'); return; }
     if(!confirm('이 직원을 명단에서 완전히 삭제할까요?\n로그인도 같이 막혀요.\n(퇴사자는 삭제보다 "재직 중" 체크를 끄는 걸 권장해요 — 과거 일정의 이름·색이 유지됩니다)')) return;
-    try{ if(p){ await removeAllowedUser(p); delete roles[p]; } await deleteStaff(editingStaffId); showToast('삭제되었습니다. 로그인도 막혔어요.'); closeStaffModal(); }
+    try{ if(p){ await removeAllowedUser(p); delete roles[p]; } await deleteStaff(editingStaffId); showToast('삭제했어요. 로그인도 막혔어요.'); closeStaffModal(); }
     catch(e){ console.error(e); showToast('삭제 실패: '+(e.message||'')); }
   };
 }

@@ -73,8 +73,8 @@ window.renderSupportSearch=function(val){
       var c=contracts.find(function(x){ return x.name===s.bizName; });
       var cid=c?c.id:'';
       var staffStr=s.staffNames&&s.staffNames.length?s.staffNames.map(function(n){ return n.split(' ')[0]; }).join(', '):(s.staffName?s.staffName.split(' ')[0]:'');
-      var dateStr=s.date||'';
-      if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+s.dateEnd.slice(5));
+      var dateStr=s.date?fmtDate(s.date):'';
+      if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+fmtDate(s.dateEnd).slice(5));
       var menuStr=s.content&&(s.category==='특식지원'||s.category==='이벤트')?s.content.split(' / ')[0]:'';
       return '<div class="dash-mini-item" style="padding:10px 0;align-items:flex-start;gap:10px;" '+(cid?'onclick="goDetail(\''+cid+'\')" ':'')+'>'+
         '<div style="min-width:0;flex:1;">'+
@@ -106,10 +106,10 @@ window.delSupportSearch=async function(id){
   if(!confirm('삭제할까요?')) return;
   try{
     await deleteSupport(id);
-    showToast('삭제되었습니다.');
+    showToast('삭제했어요.');
     var q=document.getElementById('support-biz-search').value;
     window.renderSupportSearch(q);
-  } catch(e){ showToast('오류 발생'); }
+  } catch(e){ showToast('문제가 생겼어요.'); }
 };
 var ssOptions = [];
 var currentModalTab = 'basic';
@@ -482,8 +482,8 @@ window.delHistRow=async function(idx){
             priceType:restoreType||'per-meal'
     }));
   }
-  }catch(e){ console.error(e); showToast('삭제 중 오류가 발생했습니다.'); return; }
-  showToast('삭제되었습니다.');
+  }catch(e){ console.error(e); showToast('삭제하지 못했어요.'); return; }
+  showToast('삭제했어요.');
   if(isTerminate){
     // contracts 배열 즉시 업데이트 (리스너 대기 없이)
     var c2=contracts.find(function(x){ return x.id===editingId; });
@@ -604,8 +604,8 @@ window.saveHistForm=async function(idx){
         if(lastRecord.addType==='terminate') updateData.terminated=true;
      await updateContract(editingId,stampEdit(updateData));
   }
-  }catch(e){ console.error(e); showToast('저장 중 오류가 발생했습니다.'); return; }
-  closeHistForm(); showToast(idx===-1?'이력이 추가되었습니다.':'이력이 수정되었습니다.');
+  }catch(e){ console.error(e); showToast('저장하지 못했어요.'); return; }
+  closeHistForm(); showToast(idx===-1?'이력을 추가했어요.':'이력을 수정했어요.');
   renderHistTab();
   if(c&&document.getElementById('detail-screen').style.display==='flex') renderDetail(c);
 };
@@ -758,7 +758,7 @@ window.submitPersonal=async function(){
   var dateEnd=document.getElementById('personal-date-end').value;
   var content=document.getElementById('personal-content').value.trim();
   var staffNames=getPersonalStaff();
-  if(!pType||!date||!staffNames.length){ showToast('일정 종류, 날짜, 담당자는 필수예요.'); return; }
+  if(!pType||!date||!staffNames.length){ showToast('일정 종류, 날짜, 담당자는 꼭 넣어주세요.'); return; }
   var data={
     type:'personal',
     bizName:pType,
@@ -773,9 +773,9 @@ window.submitPersonal=async function(){
   };
   try{
     await addSupport(data);
-    showToast('등록되었습니다.');
+    showToast('등록했어요.');
     closePersonalModal();
-  } catch(e){ showToast('오류가 발생했습니다.'); }
+  } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 
 // ── 팀 공지 모달 ──────────────────────────
@@ -798,7 +798,7 @@ window.submitTeam=async function(){
   var date=document.getElementById('team-date').value;
   var dateEnd=document.getElementById('team-date-end').value;
   var content=document.getElementById('team-content').value.trim();
-  if(!title||!date){ showToast('제목과 날짜는 필수예요.'); return; }
+  if(!title||!date){ showToast('제목과 날짜는 꼭 넣어주세요.'); return; }
   var data={
     type:'team',
     bizName:title,
@@ -812,9 +812,9 @@ window.submitTeam=async function(){
   };
   try{
     await addSupport(data);
-    showToast('등록되었습니다.');
+    showToast('등록했어요.');
     closeTeamModal();
-  } catch(e){ showToast('오류가 발생했습니다.'); }
+  } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 
 // ── 초기화 ──────────────────────────
@@ -1048,7 +1048,7 @@ function catBadge(c){ var k=catOf(c); return k?'<span class="cat-tag cat-'+k+'">
 function statusBadge(c){
   if(isTerminatePending(c)) return '<span class="badge urgent">해지 예정</span>';
   if(c.terminated) return '<span class="badge urgent">해지</span>';
-    if(!c.endDate) return '<span class="badge none">'+(catOf(c)?CAT_LABEL[c.cat]:'미입력')+'</span>';   // 종료일 없으면 회색: 아동센터·고등학교는 구분 이름
+  if(!c.endDate) return catOf(c)?'<span class="badge cat-'+c.cat+'">'+CAT_LABEL[c.cat]+'</span>':'<span class="badge none">미입력</span>';   // 종료일 없음: 아동센터(보라)·고등학교(청록)는 구분 이름, 산업체는 회색 미입력
   var s=calcStatus(c); return '<span class="badge '+s+'">'+STATUS_META[s].label+'</span>';
 }
 window.csCatChanged=function(){
@@ -1174,7 +1174,7 @@ function applyState(state) {
     if(tabBar) tabBar.style.display='none';
   } else if(state.screen==='page'){
     document.getElementById('app').style.display='flex'; currentPage=state.page;
-    var titles={dashboard:'대시보드',support:'운영지원',businesses:teamLabel()+' 사업장 현황',admin:'관리자 수정'};
+    var titles={dashboard:'대시보드',support:'운영지원',businesses:teamLabel()+' 사업장 현황',admin:'관리'};
     document.getElementById('page-title').textContent=titles[state.page]||'';
     var actions=document.getElementById('top-actions'); actions.innerHTML='';
         if(state.page==='admin') actions.innerHTML='<button class="btn primary" onclick="openAddModal()"><i class="ti ti-plus"></i> 추가</button>'+(isAdmin()?'<button class="btn" onclick="toggleAdminMore(this)" aria-label="더보기"><i class="ti ti-dots"></i> 더보기</button>':'');
@@ -1273,15 +1273,15 @@ function renderDetail(c) {
   var bizSups=supports.filter(function(sp){ return sp.bizName===c.name&&(!sp.type||sp.type==='support'); }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||''); });
   var supHtml=bizSups.length?bizSups.map(function(sp){
     var staffStr=sp.staffNames&&sp.staffNames.length?sp.staffNames.join(', '):(sp.staffName||'');
-    var dateStr=sp.date||'';
-    if(sp.dateEnd&&sp.dateEnd!==sp.date) dateStr+=(' ~ '+sp.dateEnd);
+    var dateStr=sp.date?fmtDate(sp.date):'';
+    if(sp.dateEnd&&sp.dateEnd!==sp.date) dateStr+=(' ~ '+fmtDate(sp.dateEnd));
     return '<div class="sup-hist-row">'+
       '<span class="badge-cat">'+(sp.category||'')+'</span>'+
       '<span style="font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+dateStr+(staffStr?' · '+staffStr:'')+'</span>'+
       '<span style="font-size:12px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px;">'+(sp.content||'')+'</span>'+
       '<div style="display:flex;gap:4px;flex-shrink:0;">'+
-        '<button class="btn sm" onclick="editSupport(\''+sp.id+'\')"><i class="ti ti-edit"></i></button>'+
-        '<button class="btn sm danger" onclick="delSupportFromDetail(\''+sp.id+'\',\''+c.id+'\')"><i class="ti ti-trash"></i></button>'+
+        '<button class="ibtn" onclick="editSupport(\''+sp.id+'\')" aria-label="수정"><i class="ti ti-edit"></i></button>'+
+        '<button class="ibtn del" onclick="delSupportFromDetail(\''+sp.id+'\',\''+c.id+'\')" aria-label="삭제"><i class="ti ti-trash"></i></button>'+
       '</div>'+
     '</div>';
   }).join(''):'<div style="color:#aaa;font-size:13px;padding:12px 0;">지원 이력 없음</div>';
@@ -1441,7 +1441,8 @@ function renderCalendar(){
     var base=new Date(today2.getFullYear(),today2.getMonth(),today2.getDate()+diff2+(weekOffset*7));
     var end=new Date(base.getFullYear(),base.getMonth(),base.getDate()+6);
     var baseM=base.getMonth()+1,endM=end.getMonth()+1;
-    if(el) el.textContent=String(baseM).padStart(2,'0')+'월 '+String(base.getDate()).padStart(2,'0')+'일 ~ '+String(endM).padStart(2,'0')+'월 '+String(end.getDate()).padStart(2,'0')+'일';
+    var p2=function(n){ return String(n).padStart(2,'0'); };
+    if(el) el.textContent=window.innerWidth<=600?p2(baseM)+'.'+p2(base.getDate())+' ~ '+p2(endM)+'.'+p2(end.getDate()):p2(baseM)+'월 '+p2(base.getDate())+'일 ~ '+p2(endM)+'월 '+p2(end.getDate())+'일';
     renderWeekView();
     return;
   }
@@ -1661,8 +1662,8 @@ function getOrCreatePopup(){
 function supItemHtml(s,dateKey){
   var staffStr=s.staffNames&&s.staffNames.length?s.staffNames.join(', '):(s.staffName||'');
   var mealStr=s.meals&&s.meals.length?s.meals.join('/'):'';
-  var dateStr=s.date||'';
-  if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+s.dateEnd);
+  var dateStr=s.date?fmtDate(s.date):'';
+  if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+fmtDate(s.dateEnd));
   var ro=!!s._other;   // 상대 팀 일정: 보기만
   var c=ro?null:contracts.find(function(x){ return x.name===s.bizName; });
   var cid=(c&&(!s.type||s.type==='support'))?c.id:'';
@@ -1678,7 +1679,6 @@ function supItemHtml(s,dateKey){
         (mealStr?'<span class="badge-cat">'+mealStr+'</span>':'')+
       '</div>'+
       '<div style="font-size:12px;color:#888;margin-bottom:4px;">📅 '+dateStr+'</div>'+
-      (s.driver?'<div style="font-size:12px;color:#888;margin-bottom:4px;">🚚 '+escHtml(s.driver)+'</div>':'')+
       (s.content?'<div style="font-size:12px;color:#555;background:#f5f5f3;padding:6px 8px;border-radius:6px;">'+s.content+'</div>':'')+
     '</div>'+
     (ro?'':'<div style="display:flex;gap:4px;flex-shrink:0;">'+
@@ -1753,13 +1753,13 @@ window.submitPersonalEdit=async function(id){
   var dateEnd=document.getElementById('personal-date-end').value;
   var content=document.getElementById('personal-content').value.trim();
   var staffNames=getPersonalStaff();
-  if(!pType||!date||!staffNames.length){ showToast('일정 종류, 날짜, 담당자는 필수예요.'); return; }
+  if(!pType||!date||!staffNames.length){ showToast('일정 종류, 날짜, 담당자는 꼭 넣어주세요.'); return; }
   try{
     await updateSupport(id,{type:'personal',bizName:pType,personalType:pType,date:date,dateEnd:dateEnd,staffNames:staffNames,staffName:staffNames.join(', '),category:'개인일정',content:content,meals:[]});
-    showToast('수정되었습니다.'); closePersonalModal();
+    showToast('수정했어요.'); closePersonalModal();
     var footer=document.querySelector('#personal-modal .sup-modal-footer');
     footer.innerHTML='<button class="btn" onclick="closePersonalModal()">취소</button><button class="btn primary" onclick="submitPersonal()"><i class="ti ti-check"></i> 등록</button>';
-  } catch(e){ showToast('오류가 발생했습니다.'); }
+  } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 window.editTeam=function(id){
   var s=supports.find(function(x){ return x.id===id; }); if(!s) return;
@@ -1780,19 +1780,19 @@ window.submitTeamEdit=async function(id){
   var date=document.getElementById('team-date').value;
   var dateEnd=document.getElementById('team-date-end').value;
   var content=document.getElementById('team-content').value.trim();
-  if(!title||!date){ showToast('제목과 날짜는 필수예요.'); return; }
+  if(!title||!date){ showToast('제목과 날짜는 꼭 넣어주세요.'); return; }
   try{
     await updateSupport(id,{type:'team',bizName:title,date:date,dateEnd:dateEnd,staffNames:[],staffName:'',category:'팀공지',content:content,meals:[]});
-    showToast('수정되었습니다.'); closeTeamModal();
+    showToast('수정했어요.'); closeTeamModal();
     var footer=document.querySelector('#team-modal .sup-modal-footer');
     footer.innerHTML='<button class="btn" onclick="closeTeamModal()">취소</button><button class="btn primary" onclick="submitTeam()"><i class="ti ti-check"></i> 등록</button>';
-  } catch(e){ showToast('오류가 발생했습니다.'); }
+  } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 window.editSupportFromPopup=function(id){ closeCalPopup(); window.editSupport(id); };
 window.delSupportFromPopup=async function(id){
   if(!window.guardSupportEdit(id)) return;
   if(!confirm('삭제할까요?')) return;
-  try{ await deleteSupport(id); showToast('삭제되었습니다.'); closeCalPopup(); } catch(e){ showToast('오류 발생'); }
+  try{ await deleteSupport(id); showToast('삭제했어요.'); closeCalPopup(); } catch(e){ showToast('문제가 생겼어요.'); }
 };
 
 window.openTypeSelectWithStaff=function(date,staffName){
@@ -1878,6 +1878,7 @@ window.openSupportModal=function(){
   var drvI=document.getElementById('sup-driver'); if(drvI) drvI.value='';
   resetMealChips(); resetStaffChips();
   supStepsReset(false);
+  revealSupStep('sup-step-date');   // 날짜까지는 처음부터 보이게
   document.getElementById('sup-submit-btn').innerHTML='<i class="ti ti-check"></i> 등록';
   document.getElementById('sup-modal').classList.add('open');
   pushModalState();
@@ -1893,18 +1894,18 @@ window.submitSupport=async function(){
   var cat=document.getElementById('sup-cat').value,content=document.getElementById('sup-content').value.trim();
   var specialMenu=document.getElementById('sup-special-menu')?document.getElementById('sup-special-menu').value.trim():'';
   if((cat==='특식지원'||cat==='이벤트')&&specialMenu) content=(specialMenu+(content?' / '+content:''));
-  if(!biz||!date||!cat){ showToast('업장, 일자, 카테고리는 필수예요.'); return; }
+  if(!biz||!date||!cat){ showToast('사업장, 날짜, 구분은 꼭 넣어주세요.'); return; }
   if(!meals.length){ showToast('끼니를 선택해주세요.'); return; }
   if(!staffNames.length){ showToast('지원자를 선택해주세요.'); return; }
   var data={type:'support',bizName:biz,date:date,dateEnd:dateEnd,timeStart:'',timeEnd:'',meals:meals,staffName:staffNames.join(', '),staffNames:staffNames,category:cat,content:content};
   if(getTeam()==='cs'){ var dv=document.getElementById('sup-driver'); data.driver=dv?dv.value.trim():''; }
   try{
-    if(editingSupportId){ await updateSupport(editingSupportId,data); editingSupportId=null; showToast('수정되었습니다.'); }
-    else{ await addSupport(data); showToast('등록되었습니다.'); }
+    if(editingSupportId){ await updateSupport(editingSupportId,data); editingSupportId=null; showToast('수정했어요.'); }
+    else{ await addSupport(data); showToast('등록했어요.'); }
     resetMealChips(); resetStaffChips();
     document.getElementById('sup-submit-btn').innerHTML='<i class="ti ti-check"></i> 등록';
     closeSupportModal();
-  } catch(e){ showToast('오류가 발생했습니다.'); }
+  } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 window.editSupport=function(id){
   var s=supports.find(function(x){ return x.id===id; }); if(!s) return;
@@ -1937,17 +1938,17 @@ window.editSupport=function(id){
 window.delSupport=async function(id){
   if(!window.guardSupportEdit(id)) return;
   if(!confirm('삭제할까요?')) return;
-  try{ await deleteSupport(id); showToast('삭제되었습니다.'); } catch(e){ showToast('오류 발생'); }
+  try{ await deleteSupport(id); showToast('삭제했어요.'); } catch(e){ showToast('문제가 생겼어요.'); }
 };
 window.delSupportFromDetail=async function(id,contractId){
   if(!window.guardSupportEdit(id)) return;
   if(!confirm('삭제할까요?')) return;
   try{
     await deleteSupport(id);
-    showToast('삭제되었습니다.');
+    showToast('삭제했어요.');
     var c=contracts.find(function(x){ return x.id===contractId; });
     if(c) renderDetail(c);
-  } catch(e){ showToast('오류 발생'); }
+  } catch(e){ showToast('문제가 생겼어요.'); }
 };
 
 // ── FS 사업장 현황 ──────────────────────────
@@ -2162,7 +2163,7 @@ window.renderAdmin=function(){
       '<td>'+fmtDate(c.endDate)+'</td>'+
       '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated||!c.endDate?'-':dDayLabel(d))+'</td>'+
       '<td>'+priceLabel(c)+'</td>'+
-      '<td onclick="event.stopPropagation()"><button class="btn sm danger" onclick="handleDelete(\''+c.id+'\',\''+c.name.replace(/'/g,'')+'\')" ><i class="ti ti-trash"></i></button></td></tr>';
+      '<td onclick="event.stopPropagation()"><button class="ibtn del" aria-label="삭제" onclick="handleDelete(\''+c.id+'\',\''+c.name.replace(/'/g,'')+'\')" ><i class="ti ti-trash"></i></button></td></tr>';
   }).join('')||'<tr><td colspan="6"><div class="empty-state">없음</div></td></tr>';
     if(window.renderStaffAdmin) window.renderStaffAdmin();
   if(window.renderBackupNote) window.renderBackupNote();
@@ -2267,7 +2268,7 @@ window.openEditModal=function(id){
       var h=document.createElement('div');
       h.id='hist-readonly-hint';
       h.style.cssText='font-size:11px;color:#854F0B;background:#FAEEDA;padding:6px 10px;border-radius:6px;margin-bottom:8px;grid-column:1/-1;';
-      h.textContent='⚠️ 계약기간·단가는 계약 히스토리 탭에서 수정해주세요.';
+      h.textContent='계약기간·단가는 계약 히스토리 탭에서 고쳐요.';
       document.querySelector('.form-grid').prepend(h);
     }
   } else {
@@ -2283,7 +2284,7 @@ window.closeModal=function(){ document.getElementById('modal-overlay').classList
 window.saveContract=async function(){
   var name=document.getElementById('f-name').value.trim(),endDate=document.getElementById('f-endDate').value;
   var csCat=getTeam()==='cs'?document.getElementById('f-cat').value:'';   // 아동센터·고등학교는 종료일 없어도 됨
-  if(!name||(!endDate&&!csCat)){ showToast('사업장명과 종료일은 필수입니다.'); return; }
+  if(!name||(!endDate&&!csCat)){ showToast('사업장명과 종료일은 꼭 넣어주세요.'); return; }
   var contacts=getContacts(),meals=getMeals(),addr=document.getElementById('f-addr').value.trim();
     var prevC=editingId?contracts.find(function(x){ return x.id===editingId; }):null;
   var lat=prevC&&prevC.lat!=null?prevC.lat:null,lng=prevC&&prevC.lng!=null?prevC.lng:null;
@@ -2316,17 +2317,17 @@ window.saveContract=async function(){
         for(var i=0;i<supsToUpdate.length;i++) await updateSupportBizName(supsToUpdate[i].id,name);
         await updateHistoryName(editingId,name);
       }
-      showToast('수정되었습니다.');
+      showToast('수정했어요.');
     } else {
       var ref=await addContract(data);
       editingId=ref.id;
       await addHistory(ref.id,name,{startDate:data.startDate,endDate:data.endDate,price:data.price,note:data.note,updatedAt:new Date().toISOString()});
-      showToast('추가되었습니다.');
+      showToast('추가했어요.');
     }
     closeModal(); window.renderAdmin();
     var c=contracts.find(function(x){ return x.id===editingId; });
     if(c&&document.getElementById('detail-screen').style.display==='flex') renderDetail(c);
-  } catch(e){ console.error(e); showToast('저장 중 오류가 발생했습니다.'); }
+  } catch(e){ console.error(e); showToast('저장하지 못했어요.'); }
 };
 // 계약을 고친 사람·시각 기록 (사업장 상세 맨 아래에 표시)
 function stampEdit(o){ o.editedBy=window.currentUserName||''; o.editedAt=new Date().toISOString(); return o; }
@@ -2340,7 +2341,7 @@ window.handleDelete=async function(id,name){
   var typed=prompt('정말 삭제하려면 사업장 이름을 그대로 입력하세요.\n삭제하면 계약과 이력이 모두 지워지고 되돌릴 수 없어요.\n(계약이 끝난 곳은 삭제 대신 "해지"로 처리하면 기록이 남아요)\n\n'+name);
   if(typed===null) return;
   if(typed.replace(/\s/g,'')!==name.replace(/\s/g,'')){ showToast('이름이 달라서 삭제하지 않았어요.'); return; }
-  try{ await deleteContract(id); showToast(name+' 삭제되었습니다.'); window.renderAdmin(); } catch(e){ showToast('삭제 중 오류가 발생했습니다.'); }
+  try{ await deleteContract(id); showToast(name+' 삭제했어요.'); window.renderAdmin(); } catch(e){ showToast('삭제하지 못했어요.'); }
 };
 
 function addRipple(e){
@@ -2436,7 +2437,7 @@ window.doInstall=async function(){
     if(result.outcome==='accepted'){
       var btn=document.getElementById('install-home-btn');
       if(btn) btn.style.display='none';
-      showToast('설치되었습니다!');
+      showToast('설치했어요.');
     }
     _installPrompt=null;
     return;

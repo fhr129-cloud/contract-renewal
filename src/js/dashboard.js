@@ -34,7 +34,7 @@ function expireList(year,month){
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">'+endYmd(c.endDate)+'</span>'+
         '<span class="dash-mini-right" style="color:'+col+';font-weight:600;min-width:44px;text-align:right;display:inline-block;">'+dDayLabel(d)+'</span>'+
       '</div>'+
       '</div>';
@@ -75,7 +75,7 @@ function renderDashboard() {
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">'+endYmd(c.endDate)+'</span>'+
         '<span class="dash-mini-right" style="color:#185FA5;font-weight:600;min-width:44px;text-align:right;display:inline-block;">D+'+Math.abs(dDiff(c.endDate))+'</span>'+
       '</div>'+
       '</div>';
