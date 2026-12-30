@@ -768,18 +768,6 @@ body{overflow-x:clip;}
         <div id="calendar"></div>
       </div>
     </div>
-    <div class="card" id="sup-stat-card">
-      <div class="card-header" onclick="toggleSupStat()" style="cursor:pointer;">
-        <span class="card-title"><i class="ti ti-chart-bar" style="color:#185FA5;"></i> 지원 현황 <i class="ti ti-chevron-down" id="sup-stat-icon" style="font-size:12px;color:#aaa;transition:transform .2s;"></i></span>
-        <div style="display:flex;gap:4px;" onclick="event.stopPropagation();">
-          <button class="btn sm active-filter" id="sup-tab-quarter" onclick="setSupStatTab('quarter')">분기</button>
-          <button class="btn sm" id="sup-tab-year" onclick="setSupStatTab('year')">연간</button>
-        </div>
-      </div>
-      <div class="card-body" style="padding:12px 16px;display:none;">
-        <div id="dash-sup-stat"></div>
-      </div>
-    </div>
   </div>
 
   <!-- FS 사업장 현황 -->
