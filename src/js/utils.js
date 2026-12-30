@@ -14,41 +14,10 @@ export function dDiff(endDate) {
   return Math.round((e - t) / 86400000);
 }
 
-// 자동연장: 종료일 다음 날부터 원래 계약기간(년)만큼 연장된 것으로 보고 다음 종료일까지 셈
-function addYearsStr(s, n) {
-  var p = String(s).slice(0,10).split('-');
-  var d = new Date(parseInt(p[0]) + n, parseInt(p[1]) - 1, parseInt(p[2]));
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-}
-function termYears(c) {
-  if (!c.startDate) return 1;
-  var y = Math.round((new Date(c.endDate) - new Date(c.startDate)) / 86400000 / 365.25);
-  return y >= 1 ? y : 1;
-}
-export function nextEnd(c) {
-  if (!c.endDate) return '';
-  var e = String(c.endDate).slice(0,10);
-  if (c.terminated || dDiff(e) >= 0) return e;
-  var n = termYears(c), guard = 0;
-  while (dDiff(e) < 0 && guard++ < 100) e = addYearsStr(e, n);
-  return e;
-}
-export function lastRenewed(c) {   // 자동연장된 계약의 가장 최근에 지난 종료일 (아니면 '')
-  if (!c.endDate || c.terminated || dDiff(c.endDate) >= 0) return '';
-  return addYearsStr(nextEnd(c), -termYears(c));
-}
-export function dLeft(c) { return dDiff(nextEnd(c) || c.endDate); }
-
 export function calcStatus(contract) {
-  var d = dDiff(contract.endDate);
+    var d = dDiff(contract.endDate);
   if (isNaN(d)) return 'ok';
-  if (d < 0) {
-    if (contract.terminated) return 'auto';
-    d = dLeft(contract);
-    if (d <= 30) return 'urgent';
-    if (d <= 90) return 'near';
-    return 'auto';
-  }
+  if (d < 0) return 'auto';
   if (d <= 30) return 'urgent';
   if (d <= 90) return 'near';
   return 'ok';

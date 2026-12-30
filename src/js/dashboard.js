@@ -1,5 +1,5 @@
 // dashboard.js — 대시보드 렌더링
-import { calcStatus, STATUS_META, fmtDate, dDiff, dDayLabel, dLeft, nextEnd, lastRenewed } from './utils.js';
+import { calcStatus, STATUS_META, fmtDate, dDiff, dDayLabel } from './utils.js';
 import { STAFF_MAP, getStaffColor } from './staff.js';
 
 export function initDashboard(ctx){
@@ -17,9 +17,10 @@ function expireList(year,month){
   return contracts.filter(function(c){
     if(c.terminated) return false;
     if(!c.endDate) return false;
-    var d=new Date(nextEnd(c));   // 자동연장된 곳은 다음 종료일 기준
+    if(dDiff(c.endDate)<0) return false;   // 이미 지난 건 '최근 자동연장'에 표시
+    var d=new Date(c.endDate);
     return d.getFullYear()===year&&d.getMonth()===month;
-  }).sort(function(a,b){ return new Date(nextEnd(a))-new Date(nextEnd(b)); });
+  }).sort(function(a,b){ return new Date(a.endDate)-new Date(b.endDate); });
 }
   function endYmd(v){ var e=new Date(v); return e.getFullYear()+'.'+String(e.getMonth()+1).padStart(2,'0')+'.'+String(e.getDate()).padStart(2,'0'); }
   function expireHtml(list){
@@ -28,12 +29,12 @@ function expireList(year,month){
   var threeMonthsAgo=new Date(now); threeMonthsAgo.setMonth(threeMonthsAgo.getMonth()-3);
   var threeStr=localDateStr(threeMonthsAgo);
   return list.map(function(c){
-    var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':s==='near'?'#854F0B':'#185FA5';
+    var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='near'?'#854F0B':'#185FA5';
     var recentCount=supports.filter(function(sp){ return sp.bizName===c.name&&sp.date&&sp.date>=threeStr&&sp.date<=todayStr; }).length;
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(nextEnd(c))+'</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
         '<span class="dash-mini-right" style="color:'+col+';font-weight:600;min-width:44px;text-align:right;display:inline-block;">'+dDayLabel(d)+'</span>'+
       '</div>'+
       '</div>';
@@ -65,16 +66,16 @@ function renderDashboard() {
   var nmC=document.getElementById('dash-nextmonth-count'); if(nmC) nmC.textContent=nextList.length+'건';
   // 최근 자동연장 (종료일이 지난 지 90일 이내, 최근 것부터)
   var autoList=contracts.filter(function(c){
-    var lr=lastRenewed(c); if(!lr) return false;
-    var d=dDiff(lr); return d<0&&d>=-90;
-  }).sort(function(a,b){ return new Date(lastRenewed(b))-new Date(lastRenewed(a)); });
+    if(c.terminated||!c.endDate) return false;
+    var d=dDiff(c.endDate); return d<0&&d>=-90;
+  }).sort(function(a,b){ return new Date(b.endDate)-new Date(a.endDate); });
   var auEl=document.getElementById('dash-auto');
   if(auEl) auEl.innerHTML=autoList.map(function(c){
     return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
       '<span class="dash-mini-name">'+c.name+'</span>'+
       '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'+
-        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(nextEnd(c))+'</span>'+
-        '<span class="dash-mini-right" style="color:#185FA5;font-weight:600;min-width:44px;text-align:right;display:inline-block;">'+dDayLabel(dLeft(c))+'</span>'+
+        '<span style="font-size:11px;color:#aaa;min-width:96px;text-align:right;display:inline-block;">종료 '+endYmd(c.endDate)+'</span>'+
+        '<span class="dash-mini-right" style="color:#185FA5;font-weight:600;min-width:44px;text-align:right;display:inline-block;">D+'+Math.abs(dDiff(c.endDate))+'</span>'+
       '</div>'+
       '</div>';
   }).join('');
@@ -116,7 +117,7 @@ recentUpdates.sort(function(a,b){ return b.updDate-a.updDate; });
     } else {
     
     recentEl.innerHTML=sortedList.slice(0,20).map(function(item){
-        var s=calcStatus(item.c),d=dLeft(item.c),col=s==='urgent'?'#A32D2D':s==='near'?'#854F0B':'#185FA5';
+        var s=calcStatus(item.c),d=dDiff(item.c.endDate),col=s==='urgent'?'#A32D2D':s==='near'?'#854F0B':'#185FA5';
                 var isNew=isNewItem(item);
         var priceChanged=item.prev&&(item.prev.price!==item.latest.price||item.prev.priceType!==item.latest.priceType);
         var priceHtml='';
@@ -273,7 +274,7 @@ function renderNoVisit(startM,endM,year,label){
   return '<div style="margin-top:12px;">'+
     '<div style="font-size:12px;font-weight:600;color:#A32D2D;margin-bottom:6px;">🔴 긴급/임박 미방문 ('+label+') '+noVisit.length+'곳</div>'+
     noVisit.map(function(c){
-      var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':'#854F0B';
+      var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':'#854F0B';
       return '<div class="dash-mini-item" onclick="goDetail(\''+c.id+'\')">'+
         '<span class="dash-mini-name">'+c.name+'</span>'+
         '<span style="font-size:12px;font-weight:600;color:'+col+';">'+dDayLabel(d)+'</span>'+
@@ -398,7 +399,7 @@ window.toggleDashCard=function(el,filter) {
   var threeMonthsAgo=new Date(now2); threeMonthsAgo.setMonth(threeMonthsAgo.getMonth()-3);
   var threeStr=localDateStr(threeMonthsAgo);
   var html=list.length?list.map(function(c){
-    var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
+    var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
     var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists[0].name:'';
     var recentCount=supports.filter(function(sp){ return sp.bizName===c.name&&sp.date&&sp.date>=threeStr&&sp.date<=todayStr2; }).length;
     return '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:.5px solid #f0f0ec;cursor:pointer;gap:8px;" onclick="closeDashModal();goDetail(\''+c.id+'\')">' +

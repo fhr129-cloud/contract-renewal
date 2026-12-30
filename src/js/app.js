@@ -1,5 +1,5 @@
 import { listenContracts, listenHistory, listenSupports, addContract, updateContract, deleteContract, addHistory, addSupport, updateSupport, updateSupportBizName, deleteSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
-import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel, dLeft, nextEnd } from './utils.js';
+import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel } from './utils.js';
 import { COORDS } from './coords.js';
 import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
 import { initAdmin } from './admin.js';
@@ -1220,7 +1220,7 @@ function renderPage(page) {
 
 // ── 사업장 상세 ──────────────────────────
 function renderDetail(c) {
-  var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
+  var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
   document.getElementById('detail-title').textContent=c.name;
   var contactHtml='';
   function fmtPhone(p){ return p?'<a href="tel:'+p.replace(/[^0-9]/g,'')+'" style="color:inherit;text-decoration:none;">'+p+'</a>':''; }
@@ -1906,7 +1906,7 @@ window.delSupportFromDetail=async function(id,contractId){
 
 // ── FS 사업장 현황 ──────────────────────────
 function bizCard(c){
-  var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
+  var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
   var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
   var isUrgent=s==='urgent';
   return '<div class="biz-card'+(isUrgent?' urgent-card':'')+'" onclick="goDetail(\''+c.id+'\')">' +
@@ -1916,7 +1916,7 @@ function bizCard(c){
       (currentBizTab==='team'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':'')+(c.resp?'<div class="biz-info-row"><i class="ti ti-user-check"></i><span>'+c.resp+'</span></div>':''):'')+
       (currentBizTab==='resp'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':''):'')+
     '</div>'+
-    '<div class="biz-bottom"><span>'+fmtDate(nextEnd(c))+'</span><span style="font-weight:500;color:'+col+'">'+dDayLabel(d)+'</span></div>'+
+    '<div class="biz-bottom"><span>'+fmtDate(c.endDate)+'</span><span style="font-weight:500;color:'+col+'">'+dDayLabel(d)+'</span></div>'+
     '</div>';
 }
 window.setBizTab=function(tab){
@@ -2029,7 +2029,7 @@ window.renderBizTab=function(){
             var first=h.records[0];
             if(first.startDate) openDate=fmtDate(first.startDate)+' 오픈';
           }
-          var s=calcStatus(c),d=dLeft(c),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
+          var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
           var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
           return '<div class="biz-card" onclick="goDetail(\''+c.id+'\')">'+
             '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+
@@ -2104,7 +2104,7 @@ window.renderAdmin=function(){
   var el=document.getElementById('admin-count'); if(el) el.textContent=rows.length+'건';
   var tbody=document.getElementById('admin-tbody'); if(!tbody) return;
   tbody.innerHTML=rows.map(function(c){
-    var s=calcStatus(c),d=dLeft(c);
+    var s=calcStatus(c),d=dDiff(c.endDate);
     return '<tr onclick="openEditModal(\''+c.id+'\')" style="'+(c.terminated?'opacity:0.5;':'')+'">' +
       '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
       '<td style="font-weight:500;">'+c.name+'</td>'+
