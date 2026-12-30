@@ -1048,7 +1048,7 @@ function catBadge(c){ var k=catOf(c); return k?'<span class="cat-tag cat-'+k+'">
 function statusBadge(c){
   if(isTerminatePending(c)) return '<span class="badge urgent">해지 예정</span>';
   if(c.terminated) return '<span class="badge urgent">해지</span>';
-  if(!c.endDate) return catOf(c)?'<span class="st-none">-</span>':'<span class="badge none">미입력</span>';
+    if(!c.endDate) return '<span class="badge none">'+(catOf(c)?CAT_LABEL[c.cat]:'미입력')+'</span>';   // 종료일 없으면 회색: 아동센터·고등학교는 구분 이름
   var s=calcStatus(c); return '<span class="badge '+s+'">'+STATUS_META[s].label+'</span>';
 }
 window.csCatChanged=function(){
@@ -1957,7 +1957,7 @@ function bizCard(c){
   var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
   var isUrgent=s==='urgent';
   return '<div class="biz-card'+(isUrgent?' urgent-card':'')+'" onclick="goDetail(\''+c.id+'\')">' +
-    '<div class="biz-card-top"><span class="biz-name">'+c.name+(currentBizTab==='team'?'':catBadge(c))+'</span>'+((catOf(c)&&!c.endDate)?'':statusBadge(c))+'</div>'+
+    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+statusBadge(c)+'</div>'+
     '<div class="biz-info">'+
       '<div class="biz-info-row"><i class="ti ti-map-pin"></i><span>'+(c.addr||'-')+'</span></div>'+
       (currentBizTab==='team'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':'')+(c.resp?'<div class="biz-info-row"><i class="ti ti-user-check"></i><span>'+c.resp+'</span></div>':''):'')+
@@ -2158,7 +2158,7 @@ window.renderAdmin=function(){
     var s=calcStatus(c),d=dDiff(c.endDate);
     return '<tr onclick="openEditModal(\''+c.id+'\')" style="'+(c.terminated?'opacity:0.5;':'')+'">' +
       '<td>'+statusBadge(c)+'</td>'+
-      '<td style="font-weight:500;">'+c.name+catBadge(c)+'</td>'+
+      '<td style="font-weight:500;">'+c.name+'</td>'+
       '<td>'+fmtDate(c.endDate)+'</td>'+
       '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated||!c.endDate?'-':dDayLabel(d))+'</td>'+
       '<td>'+priceLabel(c)+'</td>'+
