@@ -2144,14 +2144,17 @@ window.renderBizTab=function(){
 // ── 관리자 수정 ──────────────────────────
 window.renderAdmin=function(){
   var searchEl=document.getElementById('admin-search'),q=searchEl?searchEl.value.toLowerCase():'';
-  var statusOrder={urgent:0,near:1,ok:2,auto:3,terminated:4};
+    // 순서: 긴급 → 임박 → 여유 → 자동연장 → (종료일 없음) 지역아동센터 → 고등학교 → 미입력 → 해지
+  var statusOrder={urgent:0,near:1,ok:2,auto:3};
+  function rank(c){
+    if(c.terminated) return 9;
+    if(!c.endDate){ var k=catOf(c); return k==='center'?5:k==='school'?6:7; }
+    var o=statusOrder[calcStatus(c)]; return o!==undefined?o:8;
+  }
   var rows=contracts.filter(function(c){ return !q||c.name.toLowerCase().includes(q); }).sort(function(a,b){
-    var as=a.terminated?'terminated':calcStatus(a);
-    var bs=b.terminated?'terminated':calcStatus(b);
-    var ao=statusOrder[as]!==undefined?statusOrder[as]:99;
-    var bo=statusOrder[bs]!==undefined?statusOrder[bs]:99;
-    if(ao!==bo) return ao-bo;
-    return new Date(a.endDate)-new Date(b.endDate);
+    var d=rank(a)-rank(b); if(d) return d;
+    if(a.endDate&&b.endDate&&a.endDate!==b.endDate) return new Date(a.endDate)-new Date(b.endDate);
+    return a.name.localeCompare(b.name,'ko');
   });
   var el=document.getElementById('admin-count'); if(el) el.textContent=rows.length+'건';
   var tbody=document.getElementById('admin-tbody'); if(!tbody) return;
