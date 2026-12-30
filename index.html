@@ -701,9 +701,10 @@ body{overflow-x:clip;}
 <div id="splash-screen" style="position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s ease;">
   <div style="display:flex;flex-direction:column;align-items:center;gap:16px;animation:fadeSlideUp .6s cubic-bezier(.22,1,.36,1) forwards;">
     <img src="./logo.jpg" style="width:220px;object-fit:contain;" onerror="this.style.display='none'">
-    <div style="font-size:12px;color:#aaa;">FS 사업장 관리 시스템</div>
+    <div id="splash-title" style="font-size:18px;font-weight:700;color:#185FA5;">FS 사업장 관리</div>
   </div>
 </div>
+<script>try{ if(localStorage.getItem('fsTeam')==='cs') document.getElementById('splash-title').textContent='CS 사업장 관리'; }catch(e){}</script>
 <div id="home-screen">
   <div style="position:absolute;top:20px;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-sizing:border-box;">
         <div id="home-welcome" style="font-size:13px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></div>
