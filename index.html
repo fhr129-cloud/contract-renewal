@@ -616,6 +616,29 @@ body{overflow-x:clip;}
 .staff-grp.open .staff-grp-b{display:block;}
 .staff-pb{font-size:9px;font-weight:600;padding:1px 6px;border-radius:99px;margin-left:4px;white-space:nowrap;}
 
+
+/* ── 계약 수정 창 · 선택 칩 통일 (네모 체크) ── */
+.form-sec{grid-column:1/-1;font-size:12px;font-weight:700;color:#185FA5;padding-top:14px;margin-top:2px;border-top:.5px solid #eee;}
+.form-sec.first{padding-top:0;border-top:none;margin-top:0;}
+.fl-head{font-size:12px;color:#666;font-weight:500;}
+.form-group input:not([type=checkbox]):not([type=radio]),.form-group select{height:38px;padding:0 10px;}
+.row-box{border:.5px solid #e3e3df;border-radius:10px;overflow:hidden;background:#fff;}
+.row-box .nutri-row,.row-box .contact-row{display:grid !important;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px !important;margin:0 !important;border-bottom:.5px solid #f0f0ec;}
+.row-box .nutri-row{grid-template-columns:1fr 1fr auto;}
+.row-box input{height:34px !important;padding:0 10px !important;border:.5px solid #e0e0dc !important;border-radius:8px !important;background:#fafaf8;font-size:13px !important;min-width:0;width:100%;}
+.row-del{width:26px;height:26px;border:none;background:none;color:#bbb;font-size:18px;line-height:1;cursor:pointer;border-radius:6px;font-family:inherit;}
+.row-del:hover{color:#A32D2D;background:#FCEBEB;}
+.row-add{display:block;width:100%;text-align:left;border:none;background:#fff;color:#185FA5;font-weight:600;font-size:12.5px;padding:10px 12px;cursor:pointer;font-family:inherit;}
+.row-add:hover{background:#F3F7FC;}
+.meal-chip,.staff-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 4px;border:none !important;border-radius:0;background:none !important;color:#333 !important;font-size:13px;}
+.meal-chip::before,.staff-chip::before{content:'';width:15px;height:15px;border:1.5px solid #bbb;border-radius:3px;background:#fff;flex-shrink:0;box-sizing:border-box;}
+.meal-chip.checked::before,.meal-chip:has(input:checked)::before,.staff-chip.selected::before{background:#185FA5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat;border-color:#185FA5;}
+.meal-chip:hover,.staff-chip:hover{color:#185FA5 !important;}
+.meal-chip .ti-clock{display:none;}
+.meal-time-row input,.meal-time-row select{height:32px !important;}
+@media(max-width:600px){
+  .row-box .contact-row .ct-f{grid-template-columns:1fr 1fr;}
+}
 </style>
 </head>
 <body>
@@ -1071,30 +1094,22 @@ body{overflow-x:clip;}
     <div class="modal-body" id="tab-basic">
       <form id="contract-form" onsubmit="return false;">
         <div class="form-grid">
+          <div class="form-sec full first">사업장</div>
           <div class="form-group"><label>사업장명 *</label><input type="text" id="f-name"></div>
           <div class="form-group"><label>소재지</label><input type="text" id="f-addr"></div>
+          <div class="form-sec full">사람</div>
           <div class="form-group full">
-            <label><span id="lbl-nutri">담당 영양사</span> <button type="button" class="btn sm" onclick="addNutriRow()" style="margin-left:8px;"><i class="ti ti-plus"></i> 추가</button></label>
-            <div id="nutritionist-rows">
-              <div class="nutri-row" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-                <input type="text" placeholder="이름 · 직책" class="nutri-name" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">
-                <input type="text" placeholder="연락처" class="nutri-phone" oninput="formatPhone(this)" style="flex:1;padding:7px 10px;border:.5px solid #ccc;border-radius:8px;font-size:13px;">
-                <button type="button" class="btn sm danger" onclick="removeNutriRow(this)"><i class="ti ti-trash"></i></button>
-              </div>
+            <div class="fl-head"><span id="lbl-nutri">담당 영양사</span></div>
+            <div class="row-box">
+              <div id="nutritionist-rows"></div>
+              <button type="button" class="row-add" onclick="addNutriRow()">+ 추가</button>
             </div>
           </div>
           <div class="form-group full">
-            <label>담당자 <button type="button" class="btn sm" onclick="addContactRow()" style="margin-left:8px;"><i class="ti ti-plus"></i> 추가</button></label>
-            <div id="contact-rows">
-              <div class="contact-row">
-                <div class="ct-f">
-                <input type="text" placeholder="이름 · 직책" class="contact-name">
-                <input type="text" placeholder="연락처" class="contact-phone" oninput="formatPhone(this)">
-                <input type="text" placeholder="대표번호" class="contact-tel" oninput="formatPhone(this)">
-                <input type="email" placeholder="이메일" class="contact-email">
-                </div>
-                <button type="button" class="btn sm danger" onclick="removeContactRow(this)"><i class="ti ti-trash"></i></button>
-              </div>
+            <div class="fl-head">담당자</div>
+            <div class="row-box">
+              <div id="contact-rows"></div>
+              <button type="button" class="row-add" onclick="addContactRow()">+ 추가</button>
             </div>
           </div>
           <div class="form-group"><label>팀</label>
@@ -1106,6 +1121,7 @@ body{overflow-x:clip;}
           <div class="form-group" id="fg-resp"><label id="lbl-resp">책임</label>
             <select id="f-resp"><option value="">선택...</option></select>
           </div>
+          <div class="form-sec full">계약</div>
           <div class="form-group"><label>계약 시작일</label><input type="date" id="f-startDate" class="ymd-src" data-auto-end="f-endDate"></div>
           <div class="form-group"><label id="lbl-end">계약 종료일 *</label><input type="date" id="f-endDate" class="ymd-src"></div>
           <div class="form-group"><label class="lbl-row">계약단가 (원) <span class="vat-cb"><input type="checkbox" id="f-vatIncl"> VAT 포함</span></label><input type="number" id="f-price"></div>
@@ -1117,8 +1133,8 @@ body{overflow-x:clip;}
             </select>
           </div>
           <div class="form-group" id="fg-avg" style="display:none;"><label>월평균식수</label><input type="number" id="f-avgMeals"></div>
+          <div class="form-sec full">운영</div>
           <div class="form-group full" id="fg-meals">
-            <label>운영끼니</label>
             <div class="meal-select-wrap">
               <div class="meal-day-section">
                 <div class="meal-day-header"><span class="meal-day-label">평일</span></div>
