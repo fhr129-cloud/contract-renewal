@@ -1043,7 +1043,14 @@ var CS_NAMES=["피앤씨랩스", "한국알박크라이오", "엔코스1공장",
 var CS_CAT={"파란구슬": "center", "안중방정환": "center", "안중푸른학교": "center", "현덕언더스쿨": "center", "해피홈방정환": "center", "서평택방정환": "center", "평택청소년문화센터": "center", "세인트폴프랩동탄": "center", "화성고": "school", "삼괴고": "school", "두레자연고": "school", "발안바이오과학고": "school", "동탄국제고": "school", "평택고": "school", "신한고": "school", "병점고": "school", "현화고": "school"};
 var CAT_LABEL={center:'지역아동센터',school:'고등학교'};
 function catOf(c){ return getTeam()==='cs'&&c&&CAT_LABEL[c.cat]?c.cat:''; }
-function catBadge(c){ var k=catOf(c); return k?'<span class="badge cat-'+k+'">'+CAT_LABEL[k]+'</span>':''; }
+function catBadge(c){ var k=catOf(c); return k?'<span class="cat-tag cat-'+k+'">'+CAT_LABEL[k]+'</span>':''; }
+// 상태 배지 (상태만): 해지 예정 / 해지 / 긴급·임박·여유·자동연장 / 종료일 없음 → 미입력 (아동센터·고등학교는 '-')
+function statusBadge(c){
+  if(isTerminatePending(c)) return '<span class="badge urgent">해지 예정</span>';
+  if(c.terminated) return '<span class="badge urgent">해지</span>';
+  if(!c.endDate) return catOf(c)?'<span class="st-none">-</span>':'<span class="badge none">미입력</span>';
+  var s=calcStatus(c); return '<span class="badge '+s+'">'+STATUS_META[s].label+'</span>';
+}
 window.csCatChanged=function(){
   var cat=getTeam()==='cs'?document.getElementById('f-cat').value:'';
   var l=document.getElementById('lbl-end'); if(l) l.textContent=cat?'계약 종료일':'계약 종료일 *';
@@ -1280,7 +1287,8 @@ function renderDetail(c) {
   }).join(''):'<div style="color:#aaa;font-size:13px;padding:12px 0;">지원 이력 없음</div>';
   document.getElementById('detail-body').innerHTML=
     '<div class="detail-section">'+
-    '<div class="detail-row"><span class="detail-label">계약 상태</span><div class="detail-val" style="display:flex;align-items:center;gap:8px;">'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span><span style="color:#A32D2D;font-weight:500;">'+fmtDate(c.endDate)+' 해지</span>':c.terminated?'<span class="badge urgent">해지</span>':(catOf(c)&&!c.endDate)?catBadge(c):'<span class="badge '+s+'">'+STATUS_META[s].label+'</span><span style="color:'+col+';font-weight:500;">'+dDayLabel(d)+'</span>'+catBadge(c))+'</div></div>'+
+    '<div class="detail-row"><span class="detail-label">계약 상태</span><div class="detail-val" style="display:flex;align-items:center;gap:8px;">'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span><span style="color:#A32D2D;font-weight:500;">'+fmtDate(c.endDate)+' 해지</span>':c.terminated?'<span class="badge urgent">해지</span>':!c.endDate?statusBadge(c):'<span class="badge '+s+'">'+STATUS_META[s].label+'</span><span style="color:'+col+';font-weight:500;">'+dDayLabel(d)+'</span>')+'</div></div>'+
+    (getTeam()==='cs'?'<div class="detail-row"><span class="detail-label">구분</span><span class="detail-val">'+(CAT_LABEL[c.cat]||'산업체')+'</span></div>':'')+
     '<div class="detail-row"><span class="detail-label">소재지</span><span class="detail-val">'+(c.addr||'-')+'</span></div>'+
     '<div class="detail-row"><span class="detail-label">담당자</span><span class="detail-val">'+contactHtml+'</span></div>'+
     (getTeam()==='cs'?'':'<div class="detail-row"><span class="detail-label">담당영양사</span><span class="detail-val">'+(c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return (nt.name||'')+(nt.phone?' · '+fmtPhone(nt.phone):''); }).join('<br>'):'-')+'</span></div>')+
@@ -1945,10 +1953,11 @@ window.delSupportFromDetail=async function(id,contractId){
 // ── FS 사업장 현황 ──────────────────────────
 function bizCard(c){
   var s=calcStatus(c),d=dDiff(c.endDate),col=s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':s==='near'?'#854F0B':'#3B6D11';
+  if(!c.endDate) col='#aaa';   // 종료일 없음은 회색
   var nutriStr=c.nutritionists&&c.nutritionists.length?c.nutritionists.map(function(nt){ return nt.name; }).join(' / '):'';
   var isUrgent=s==='urgent';
   return '<div class="biz-card'+(isUrgent?' urgent-card':'')+'" onclick="goDetail(\''+c.id+'\')">' +
-    '<div class="biz-card-top"><span class="biz-name">'+c.name+'</span>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':catOf(c)?catBadge(c):!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</div>'+
+    '<div class="biz-card-top"><span class="biz-name">'+c.name+(currentBizTab==='team'?'':catBadge(c))+'</span>'+((catOf(c)&&!c.endDate)?'':statusBadge(c))+'</div>'+
     '<div class="biz-info">'+
       '<div class="biz-info-row"><i class="ti ti-map-pin"></i><span>'+(c.addr||'-')+'</span></div>'+
       (currentBizTab==='team'?(nutriStr?'<div class="biz-info-row"><i class="ti ti-user"></i><span>'+nutriStr+'</span></div>':'')+(c.resp?'<div class="biz-info-row"><i class="ti ti-user-check"></i><span>'+c.resp+'</span></div>':''):'')+
@@ -1988,7 +1997,7 @@ window.renderBizTab=function(){
     // CS: 팀 구분 없이 '전체' 한 목록 / '책임별'은 등록된 책임자 이름대로 묶음
     if(currentBizTab==='team'){
       // 구분별로 세 칸: 산업체 / 지역아동센터 / 고등학교
-      var cats=[['','산업체','blue'],['center','지역아동센터','green'],['school','고등학교','amber']];
+      var cats=[['','산업체','blue'],['center','지역아동센터','purple'],['school','고등학교','teal']];
       el.innerHTML='<div class="resp-layout">'+cats.map(function(k){
         var list=filtered.filter(function(c){ return (CAT_LABEL[c.cat]?c.cat:'')===k[0]; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
         return '<div><div class="team-header '+k[2]+'" onclick="toggleTeam(\'cat'+k[0]+'\')">'+k[1]+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body open" id="cat'+k[0]+'">'+list.map(bizCard).join('')+'</div></div>';
@@ -2148,10 +2157,10 @@ window.renderAdmin=function(){
   tbody.innerHTML=rows.map(function(c){
     var s=calcStatus(c),d=dDiff(c.endDate);
     return '<tr onclick="openEditModal(\''+c.id+'\')" style="'+(c.terminated?'opacity:0.5;':'')+'">' +
-      '<td>'+(isTerminatePending(c)?'<span class="badge urgent">해지 예정</span>':c.terminated?'<span class="badge urgent">해지</span>':catOf(c)?catBadge(c):!c.endDate?'<span class="badge" style="background:#f0f0ec;color:#888;">미입력</span>':'<span class="badge '+s+'">'+STATUS_META[s].label+'</span>')+'</td>'+
-      '<td style="font-weight:500;">'+c.name+'</td>'+
+      '<td>'+statusBadge(c)+'</td>'+
+      '<td style="font-weight:500;">'+c.name+catBadge(c)+'</td>'+
       '<td>'+fmtDate(c.endDate)+'</td>'+
-      '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated?'-':dDayLabel(d))+'</td>'+
+      '<td style="font-size:12px;font-weight:500;color:'+(s==='urgent'?'#A32D2D':s==='auto'?'#185FA5':'#888')+';">'+(c.terminated||!c.endDate?'-':dDayLabel(d))+'</td>'+
       '<td>'+priceLabel(c)+'</td>'+
       '<td onclick="event.stopPropagation()"><button class="btn sm danger" onclick="handleDelete(\''+c.id+'\',\''+c.name.replace(/'/g,'')+'\')" ><i class="ti ti-trash"></i></button></td></tr>';
   }).join('')||'<tr><td colspan="6"><div class="empty-state">없음</div></td></tr>';
