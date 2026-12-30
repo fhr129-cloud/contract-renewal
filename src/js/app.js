@@ -1333,17 +1333,24 @@ window.changeMonth=function(dir){
 var calOther=false, otherSup=[], otherUnsub=null;
 function calList(){ return calOther?otherSup:supports; }
 function otherStaffOrder(){
-  var m={};
-  otherSup.forEach(function(s){ if(s.type==='team') return;
-    (s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[])).forEach(function(n){ if(n) m[n]=1; }); });
-  return Object.keys(m).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+  // 상대 팀 직원 줄: 직원관리 순서대로 (CS 달력은 소속 운영팀(CS), FS 달력은 나머지 소속)
+  var wantCs=getTeam()!=='cs', out=[];
+  (window.STAFF_ALL||[]).forEach(function(s){
+    if(s.active===false) return;
+    var isCs=(s.group||'')==='CS';
+    if(isCs!==wantCs||!(hasCs(s)||hasAppAccess(s,'fs'))||(!wantCs&&!hasAppAccess(s,'fs'))) return;
+    out.push(s.title?s.name+' '+s.title:s.name);
+  });
+  otherSup.forEach(function(s){ if(s.type==='team') return;   // 명단에 없는 이름이 일정에 있으면 뒤에
+    (s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[])).forEach(function(n){ if(n&&!out.some(function(o){ return o.indexOf(n)===0; })) out.push(n); }); });
+  return out;
 }
 // 직원 명단은 하나: 소속 '운영팀 (CS)'은 CS 화면에, 나머지는 FS 화면에 (CS를 열기 전에는 모두 FS)
 var lastStaff=null;
 // 달력 줄·담당자 선택: FS 화면엔 FS 권한, CS 화면엔 CS 권한이 있는 직원
 window.STAFF_TEAM_FILTER=function(s){
-  var inCs=(s.group||'')==='CS'&&hasCs(s);   // 소속이 운영팀(CS)이고 CS 권한이 있는 사람만 CS 달력
-  return getTeam()==='cs'?inCs:(!inCs&&hasAppAccess(s,'fs'));
+  var isCs=(s.group||'')==='CS';   // 달력 줄은 소속으로: 운영팀(CS)은 CS 달력, 나머지는 FS 달력 (차량만 쓰는 사람 제외)
+  return getTeam()==='cs'?(isCs&&(hasCs(s)||hasAppAccess(s,'fs'))):(!isCs&&hasAppAccess(s,'fs'));
 };
 function reapplyStaff(){
   if(!lastStaff) return;
