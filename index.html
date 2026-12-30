@@ -659,6 +659,13 @@ body{overflow-x:clip;}
   /* 관리 · 계약 목록: 휴대폰은 상태 · 사업장 · D-day 한 줄 */
   .admin-table th:nth-child(3),.admin-table td:nth-child(3),.admin-table th:nth-child(5),.admin-table td:nth-child(5){display:none;}
 }
+
+/* FS / CS 전환 (모든 화면 위). 자기 팀 = 파랑, 상대 팀 보는 중 = 회색 */
+.team-sw{display:inline-flex;border:.5px solid #ccc;border-radius:8px;overflow:hidden;background:#fff;flex-shrink:0;}
+.team-sw button{border:none;background:none;font-family:inherit;font-size:12px;font-weight:600;color:#888;width:40px;height:30px;cursor:pointer;padding:0;}
+.team-sw button+button{border-left:.5px solid #ccc;}
+.team-sw button.on{background:#185FA5;color:#fff;}
+.team-sw button.on.other{background:#888;}
 </style>
 </head>
 <body>
@@ -701,7 +708,7 @@ body{overflow-x:clip;}
   <div style="position:absolute;top:20px;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;box-sizing:border-box;">
         <div id="home-welcome" style="font-size:13px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></div>
         <div style="display:flex;align-items:center;gap:8px;">
-           <select id="team-switch" onchange="switchTeam(this.value)" style="display:none;padding:5px 8px;border:.5px solid #B5D4F4;border-radius:8px;background:#F5F9FD;color:#185FA5;font-size:12px;font-weight:600;font-family:inherit;"><option value="fs">FS팀</option><option value="cs">CS팀</option></select>
+           <div class="team-sw" id="team-switch" style="display:none;"><button type="button" data-t="fs" onclick="switchTeam('fs')">FS</button><button type="button" data-t="cs" onclick="switchTeam('cs')">CS</button></div>
            <div id="install-home-btn" onclick="doInstall()" style="display:none;align-items:center;gap:4px;font-size:12px;color:#185FA5;cursor:pointer;padding:6px 10px;border-radius:8px;background:#E6F1FB;border:.5px solid #B5D4F4;font-weight:500;white-space:nowrap;">
         <i class="ti ti-download" style="font-size:14px;"></i> 앱 설치
       </div>
@@ -729,7 +736,7 @@ body{overflow-x:clip;}
       <div class="lbl" id="home-biz-lbl">FS 사업장 현황</div>
       <div class="desc" id="home-biz-desc">팀별 · 책임별 · 지도</div>
     </div>
-    <div class="home-btn red" onclick="goPage('admin')">
+    <div class="home-btn red" id="home-admin-btn" onclick="goPage('admin')">
       <i class="ti ti-settings"></i>
       <div class="lbl">관리</div>
       <div class="desc">계약 추가 · 수정 · 삭제</div>
@@ -751,7 +758,7 @@ body{overflow-x:clip;}
   <div class="top-bar">
     <button class="back-btn" onclick="goHome()"><i class="ti ti-arrow-left"></i> 홈</button>
     <h2 id="page-title"></h2>
-    <div id="cal-team-sw" style="display:none;gap:0;margin-left:8px;"><button class="btn sm" data-t="fs" onclick="setCalTeam('fs')">FS</button><button class="btn sm" data-t="cs" onclick="setCalTeam('cs')">CS</button></div>
+    <div class="team-sw" id="team-switch-top" style="display:none;"><button type="button" data-t="fs" onclick="switchTeam('fs')">FS</button><button type="button" data-t="cs" onclick="switchTeam('cs')">CS</button></div>
     <div class="top-actions" id="top-actions"></div>
   </div>
 
@@ -853,7 +860,7 @@ body{overflow-x:clip;}
       </div>
       <div class="card staff-card">
         <div style="font-size:15px;font-weight:600;margin-bottom:6px;">CS팀</div>
-        <label class="ha-row"><span>운영지원에서 FS·CS 일정 서로 보기</span><input type="checkbox" id="ha-cs" onchange="toggleHomeApp('cs',this.checked)"></label>
+        <label class="ha-row"><span>FS·CS 서로 보기</span><input type="checkbox" id="ha-cs" onchange="toggleHomeApp('cs',this.checked)"></label>
       </div>
     </div>
     <div id="admin-contracts">
@@ -891,8 +898,9 @@ body{overflow-x:clip;}
   <div class="top-bar">
     <button class="back-btn" onclick="goBackFromDetail()"><i class="ti ti-arrow-left"></i> 뒤로</button>
     <h2 id="detail-title"></h2>
+    <div class="team-sw" style="display:none;"><button type="button" data-t="fs" onclick="switchTeam('fs')">FS</button><button type="button" data-t="cs" onclick="switchTeam('cs')">CS</button></div>
     <div class="top-actions">
-      <button class="btn sm primary" onclick="openEditModal(window.detailId)"><i class="ti ti-edit"></i> 수정</button>
+      <button class="btn sm primary" id="detail-edit-btn" onclick="openEditModal(window.detailId)"><i class="ti ti-edit"></i> 수정</button>
     </div>
   </div>
   <div class="detail-body" id="detail-body"></div>
@@ -1277,8 +1285,7 @@ if('serviceWorker' in navigator){
       <div class="sf-step"><div class="sf-sl">소속 *</div><div class="sup-form-group" style="margin:0;"><select id="sf-group" onchange="pickStaffGroup(this.value)"></select></div></div>
       <div class="sf-step"><div class="sf-sl">권한 *</div>
         <div class="sf-perms">
-          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> FS 사업장 관리</label>
-          <label class="sf-perm"><input type="checkbox" id="sf-app-cs" onchange="toggleStaffPerm('cs')"> CS 사업장 관리</label>
+          <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> 사업장 관리</label>
           <label class="sf-perm"><input type="checkbox" id="sf-app-edit" onchange="toggleStaffPerm('edit')"> 계약 수정</label>
                     <label class="sf-perm"><input type="checkbox" id="sf-app-car" onchange="toggleStaffPerm('car')"> 차량 예약</label>
           <label class="sf-perm"><input type="checkbox" id="sf-app-hyg" onchange="toggleStaffPerm('hyg')"> 위생점검</label>
@@ -1287,7 +1294,7 @@ if('serviceWorker' in navigator){
         <div class="sf-perm-hint" id="sf-perm-hint"></div>
       </div>
       <div class="sf-step sf-fsset" id="sf-fsset">
-        <div class="sf-sl">FS 설정</div>
+        <div class="sf-sl">팀 설정</div>
         <div class="sf-grid">
           <div class="sup-form-group"><label>담당 팀</label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
           <div class="sup-form-group" id="sf-lead-wrap" style="justify-content:flex-end;"><label class="sf-inline"><input type="checkbox" id="sf-lead"> 팀장</label></div>
