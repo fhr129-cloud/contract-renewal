@@ -644,6 +644,21 @@ body{overflow-x:clip;}
 @media(max-width:600px){
   .row-box .contact-row .ct-f{grid-template-columns:1fr 1fr;}
 }
+
+/* ── 통일: 묶음 제목 · 네모 태그 · 목록 안 아이콘 버튼 ── */
+.sf-sl{font-size:12px !important;font-weight:700 !important;color:#185FA5;}
+.sf-step+.sf-step{border-top:.5px solid #eee;padding-top:14px;}
+.sf-fsset{border:none !important;background:none !important;padding:14px 0 0 !important;border-top:.5px solid #eee !important;border-radius:0 !important;}
+.staff-pb,.hist-tab-label,.badge-cat{border-radius:4px !important;}
+.badge.cat-center{background:#EEEDFE;color:#534AB7;border-color:#CECBF6;}
+.badge.cat-school{background:#E1F5EE;color:#0B6B5A;border-color:#9FE1CB;}
+.ibtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;color:#aaa;border-radius:6px;cursor:pointer;font-size:15px;padding:0;}
+.ibtn:hover{background:#f0f0ec;color:#444;}
+.ibtn.del:hover{background:#FCEBEB;color:#A32D2D;}
+@media(max-width:600px){
+  /* 관리 · 계약 목록: 휴대폰은 상태 · 사업장 · D-day 한 줄 */
+  .admin-table th:nth-child(3),.admin-table td:nth-child(3),.admin-table th:nth-child(5),.admin-table td:nth-child(5){display:none;}
+}
 </style>
 </head>
 <body>
@@ -716,7 +731,7 @@ body{overflow-x:clip;}
     </div>
     <div class="home-btn red" onclick="goPage('admin')">
       <i class="ti ti-settings"></i>
-      <div class="lbl">관리자 수정</div>
+      <div class="lbl">관리</div>
       <div class="desc">계약 추가 · 수정 · 삭제</div>
     </div>
   </div>
@@ -778,10 +793,10 @@ body{overflow-x:clip;}
   <div id="page-support" class="page-body" style="display:none;">
     <div id="cal-toolbar-wrap" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
       <div style="display:flex;align-items:center;gap:6px;">
-                <input type="text" id="support-biz-search" class="sx-search" placeholder="업장명 · 메뉴명 검색..."
+                <input type="text" id="support-biz-search" class="sx-search" placeholder="사업장명 · 내용 검색..."
           oninput="renderSupportSearch(this.value)">
         <span id="support-search-count" style="font-size:12px;color:#aaa;white-space:nowrap;display:none;flex-shrink:0;"></span>
-                <button class="btn primary sx-btn" onclick="openTypeSelect()"><i class="ti ti-plus"></i><span class="btn-register-text"> 일정등록</span></button>
+                <button class="btn primary sx-btn" onclick="openTypeSelect()"><i class="ti ti-plus"></i><span class="btn-register-text"> 일정 등록</span></button>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <div id="cal-toolbar-btns" style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -852,7 +867,7 @@ body{overflow-x:clip;}
     </div>
     <div class="card">
       <div class="table-wrap">
-        <table>
+        <table class="admin-table">
           <thead><tr><th>상태</th><th>사업장</th><th>종료일</th><th>D-day</th><th>단가</th><th style="width:60px;"></th></tr></thead>
           <tbody id="admin-tbody"></tbody>
         </table>
@@ -862,7 +877,7 @@ body{overflow-x:clip;}
     <div id="admin-staff" style="display:none;">
     <div class="card staff-card">
       <div class="staff-admin-head">
-        <div><div style="font-size:15px;font-weight:600;">직원 관리</div><div style="font-size:11px;color:#888;margin-top:2px;">여기서 추가·수정하면 일정 담당자 선택, 팀장 표시, 색상, 로그인 번호까지 한 번에 반영됩니다.</div></div>
+        <div style="font-size:15px;font-weight:600;">직원 관리</div>
         <button class="btn primary" onclick="openStaffModal('')"><i class="ti ti-user-plus"></i> 직원 추가</button>
       </div>
       <div id="staff-admin-list"></div>
@@ -894,8 +909,8 @@ body{overflow-x:clip;}
       <div class="type-select-item" onclick="selectScheduleType('support')">
         <div class="type-select-icon" style="background:#E6F1FB;">📋</div>
         <div>
-          <div style="font-size:14px;font-weight:600;margin-bottom:2px;">업장 지원</div>
-          <div style="font-size:12px;color:#aaa;">업장 방문, 점검, 특식 등</div>
+          <div style="font-size:14px;font-weight:600;margin-bottom:2px;">사업장 지원</div>
+          <div style="font-size:12px;color:#aaa;">사업장 방문, 점검, 특식 등</div>
         </div>
       </div>
       <div class="type-select-item" onclick="selectScheduleType('personal')">
@@ -942,7 +957,7 @@ body{overflow-x:clip;}
           <input type="date" id="personal-date">
         </div>
         <div class="sup-form-group">
-          <label>종료일 <span style="font-size:10px;color:#aaa;">(선택)</span></label>
+          <label>종료일</label>
           <input type="date" id="personal-date-end">
         </div>
       </div>
@@ -981,7 +996,7 @@ body{overflow-x:clip;}
           <input type="date" id="team-date">
         </div>
         <div class="sup-form-group">
-          <label>종료일 <span style="font-size:10px;color:#aaa;">(선택)</span></label>
+          <label>종료일</label>
           <input type="date" id="team-date-end">
         </div>
       </div>
@@ -1006,9 +1021,9 @@ body{overflow-x:clip;}
     </div>
     <div class="sup-modal-body">
       <div class="sup-form-group">
-        <label>업장 선택 *</label>
+        <label>사업장 선택 *</label>
         <div class="searchable-select">
-          <input type="text" id="ss-input" placeholder="업장명 검색..." autocomplete="off"
+          <input type="text" id="ss-input" placeholder="사업장명 검색..." autocomplete="off"
             oninput="filterSS()" onfocus="openSS()" onblur="setTimeout(closeSS,200)">
           <input type="hidden" id="sup-biz">
           <div class="ss-dropdown" id="ss-dropdown"></div>
@@ -1026,7 +1041,7 @@ body{overflow-x:clip;}
           <input type="date" id="sup-date" onchange="revealSupStep('sup-step-cat')" oninput="revealSupStep('sup-step-cat')" onblur="if(this.value)revealSupStep('sup-step-cat')">
         </div>
         <div class="sup-form-group">
-          <label>종료일 <span style="font-size:10px;color:#aaa;">(기간 지원 시)</span></label>
+          <label>종료일</label>
           <input type="date" id="sup-date-end">
         </div>
       </div>
@@ -1259,8 +1274,8 @@ if('serviceWorker' in navigator){
   <div class="sup-modal-inner">
     <div class="sup-modal-header"><h3 id="sf-title">직원 추가</h3><button class="btn sm" onclick="closeStaffModal()"><i class="ti ti-x"></i></button></div>
     <div class="sup-modal-body">
-      <div class="sf-step"><div class="sf-sl"><span class="sf-sn">1</span>소속 *</div><div class="sup-form-group" style="margin:0;"><select id="sf-group" onchange="pickStaffGroup(this.value)"></select></div></div>
-      <div class="sf-step"><div class="sf-sl"><span class="sf-sn">2</span>부여할 권한 * <small>여러 개 선택</small></div>
+      <div class="sf-step"><div class="sf-sl">소속 *</div><div class="sup-form-group" style="margin:0;"><select id="sf-group" onchange="pickStaffGroup(this.value)"></select></div></div>
+      <div class="sf-step"><div class="sf-sl">권한 *</div>
         <div class="sf-perms">
           <label class="sf-perm"><input type="checkbox" id="sf-app-fs" onchange="toggleStaffPerm('fs')"> FS 사업장 관리</label>
           <label class="sf-perm"><input type="checkbox" id="sf-app-cs" onchange="toggleStaffPerm('cs')"> CS 사업장 관리</label>
@@ -1272,22 +1287,21 @@ if('serviceWorker' in navigator){
         <div class="sf-perm-hint" id="sf-perm-hint"></div>
       </div>
       <div class="sf-step sf-fsset" id="sf-fsset">
-        <div class="sf-sl"><span class="sf-sn sub">+</span>FS 앱 설정 <small>FS 사업장 관리를 고르면 나타나요</small></div>
+        <div class="sf-sl">FS 설정</div>
         <div class="sf-grid">
-          <div class="sup-form-group"><label>담당 팀 <span class="sf-opt">(선택)</span></label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
+          <div class="sup-form-group"><label>담당 팀</label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
           <div class="sup-form-group" id="sf-lead-wrap" style="justify-content:flex-end;"><label class="sf-inline"><input type="checkbox" id="sf-lead"> 팀장</label></div>
         </div>
-        <div class="sf-color-line"><span class="sf-sw-mini" id="sf-color-preview"></span><span id="sf-color-text">색상은 다른 직원과 겹치지 않게 자동으로 정해져요.</span><button type="button" class="btn sm" onclick="nextStaffColor()">다른 색</button></div>
+        <div class="sf-color-line"><span class="sf-sw-mini" id="sf-color-preview"></span><span id="sf-color-text">표시 색</span><button type="button" class="btn sm" onclick="nextStaffColor()">다른 색</button></div>
       </div>
-      <div class="sf-step"><div class="sf-sl"><span class="sf-sn">3</span>직원 정보</div>
+      <div class="sf-step"><div class="sf-sl">직원 정보</div>
         <div class="sf-grid">
           <div class="sup-form-group"><label>이름 *</label><input type="text" id="sf-name" placeholder="홍길동"></div>
           <div class="sup-form-group"><label>직급</label><input type="text" id="sf-jobtitle" placeholder="주임 / 대리 / 과장 …"></div>
         </div>
         <div class="sup-form-group"><label>휴대폰 (로그인용) *</label><input type="tel" id="sf-phone" placeholder="01012345678"></div>
-        <label class="sf-inline"><input type="checkbox" id="sf-active" checked> 재직 중 <span class="sf-opt">(끄면 로그인도 막혀요)</span></label>
+        <label class="sf-inline"><input type="checkbox" id="sf-active" checked> 재직 중</label>
       </div>
-      <div class="sf-note">저장하면 로그인 허용 목록에 자동 등록돼요. 본인이 앱에서 번호 입력 → 비밀번호 만들기만 하면 됩니다.</div>
     </div>
     <div class="sup-modal-footer">
       <button class="btn" id="sf-delete" onclick="deleteStaffForm()" style="color:#A32D2D;">삭제</button>
