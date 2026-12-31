@@ -1982,7 +1982,7 @@ window.openTypeSelectWithStaff=function(date,staffName){
 function initSS(){ renderSSOptions(''); }
 function renderSSOptions(q){
   var dd=document.getElementById('ss-dropdown'); if(!dd) return;
-  var fixed=['온정본사','온정CS'];
+    var fixed=getTeam()==='cs'?['온정본사']:['온정본사','온정CS'];
   var fixedFiltered=fixed.filter(function(n){ return !q||n.toLowerCase().includes(q.toLowerCase()); });
   var f=ssOptions.filter(function(c){ return !q||c.name.toLowerCase().includes(q.toLowerCase()); });
   var fixedHtml=fixedFiltered.map(function(n){
