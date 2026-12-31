@@ -408,7 +408,8 @@ export async function restoreContractFrom(date, id){
 export async function restoreTeamFrom(date, by){
   var names=['contracts','history','supports'], bk={};
   for(var i=0;i<names.length;i++){ bk[names[i]]=await loadBackupCol(date,names[i],true); if(!bk[names[i]]) throw new Error('백업 없음'); }
-  var ops=[];
+  var ops=[], curHist={};
+  (await getDocs(collection(db,C('history')))).docs.forEach(function(d){ curHist[d.id]=d.data(); });   // 휴지통에 넣을 사업장의 계약 이력도 같이
   for(var i2=0;i2<names.length;i2++){
     var nm=names[i2], cn=C(nm), keep={};
     bk[nm].forEach(function(x){ keep[x.id]=1; ops.push(['set',doc(db,cn,x.id),x.d]); });
@@ -416,7 +417,7 @@ export async function restoreTeamFrom(date, by){
     cur.docs.forEach(function(d){
       if(keep[d.id]) return;
       var x=d.data();
-      if(nm==='contracts') ops.push(['set',doc(collection(db,C('trash'))),trashDoc('contract',x.name||'',d.id,x,null,by)]);
+      if(nm==='contracts') ops.push(['set',doc(collection(db,C('trash'))),trashDoc('contract',x.name||'',d.id,x,{history:curHist[d.id]||null},by)]);
       if(nm==='supports') ops.push(['set',doc(collection(db,C('trash'))),trashDoc('support',[x.bizName||'',x.category||''].filter(Boolean).join(' · '),d.id,x,null,by)]);
       ops.push(['del',doc(db,cn,d.id)]);
     });

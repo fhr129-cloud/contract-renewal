@@ -1268,6 +1268,8 @@ window.switchTeam=function(v){
   // 팀 바꾸고 데이터 다시 연결
   setTeam(v);
   closeModal();
+  ['sup-modal','personal-modal','team-modal','cal-popup'].forEach(function(id){ var m=document.getElementById(id); if(m) m.classList.remove('open'); });   // 열려 있던 창은 닫기 (팀이 바뀌면 목록이 달라짐)
+  var bk=document.getElementById('bk-modal'); if(bk) bk.remove();
   contractsLoaded=false; contracts=[]; historyData=[]; supports=[]; rawContracts=[]; rawSupLive=[]; supOld={}; oldMonths={}; oldBiz={}; oldAll=false;
   applyTeamUI();   // 먼저 (담당 직원 목록 거르는 기준이 여기서 정해짐)
   if(lastStaff) applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
@@ -2602,7 +2604,8 @@ function fmtEdited(c){
 var LOG_ACT={add:'사업장 등록',edit:'수정',delete:'삭제',restore:'되돌림',renew:'재계약',terminate:'해지',histAdd:'계약 이력 추가',histEdit:'계약 이력 수정',histDel:'계약 이력 삭제'};
 function logFields(){ return [['name','사업장명'],['addr','소재지'],['cat','구분'],['team','팀'],['resp',getTeam()==='cs'?'담당 직원':'책임'],['startDate','계약 시작일'],['endDate','계약 종료일'],['price','계약단가'],['vatIncl','VAT'],['priceType','단가 구분'],['avgMeals','식수'],['note','특이사항'],['terminated','해지']]; }
 function logVal(k,v){
-  if(v==null||v===''||(k==='price'&&!v)) return '-';
+  if(k==='priceType'&&!v) v='per-meal';
+  if(v==null||v===''||((k==='price'||k==='avgMeals')&&!v)) return '-';
   if(k==='startDate'||k==='endDate') return fmtDate(v);
   if(k==='price') return Number(v).toLocaleString()+'원';
   if(k==='vatIncl') return v?'포함':'별도';
@@ -2618,13 +2621,15 @@ function diffContract(prev,next){
   logFields().forEach(function(f){
     var k=f[0]; if(!(k in next)) return;
     if(k==='cat'&&getTeam()!=='cs') return;
+    if(k==='team'&&getTeam()==='cs') return;   // CS는 팀 구분 없음
     if(k==='vatIncl'&&!!prev[k]===!!next[k]) return;
     var a=logVal(k,prev[k]), b=logVal(k,next[k]); if(a!==b) ch.push({f:f[1],a:a,b:b});
   });
   [['contacts','담당자'],['nutritionists',getTeam()==='cs'?'배송기사':'담당 영양사']].forEach(function(f){
     if(!(f[0] in next)) return;
     var nm=function(l){ return (l||[]).map(function(x){ return x.name||x.phone||x.tel||''; }).filter(Boolean).join(', ')||'-'; };
-    if(JSON.stringify(prev[f[0]]||[])!==JSON.stringify(next[f[0]]||[])){ var a=nm(prev[f[0]]), b=nm(next[f[0]]); ch.push({f:f[1],a:a,b:a===b?b+' (연락처 등)':b}); }
+    var norm=function(l){ return JSON.stringify((l||[]).map(function(x){ return [x.name||'',(x.phone||'').replace(/[^0-9]/g,''),(x.tel||'').replace(/[^0-9]/g,''),x.email||''].join('|'); }).filter(function(v){ return v.replace(/\|/g,''); })); };
+    if(norm(prev[f[0]])!==norm(next[f[0]])){ var a=nm(prev[f[0]]), b=nm(next[f[0]]); ch.push({f:f[1],a:a,b:a===b?b+' (연락처 등)':b}); }
   });
   if('meals' in next){ var ma=mealsDisplay(prev.meals)||'-', mb=mealsDisplay(next.meals)||'-'; if(ma!==mb) ch.push({f:'운영 끼니',a:ma,b:mb}); }
   return ch;
