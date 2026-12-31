@@ -641,6 +641,9 @@ body{overflow-x:clip;}
 .meal-chip:hover,.staff-chip:hover{color:#185FA5 !important;}
 .meal-chip .ti-clock{display:none;}
 .meal-time-row input,.meal-time-row select{height:32px !important;}
+#meal-time-wrap .meal-time-row:last-child,#meal-time-wrap .meal-time-row{margin-bottom:0;}
+#meal-time-wrap:has(.meal-time-row:not([style*="none"])){padding:6px 12px 10px !important;}
+.form-group select{background:#fff;color:#1a1a18;}
 @media(max-width:600px){
   .row-box .contact-row .ct-f{grid-template-columns:1fr 1fr;}
 }
@@ -860,7 +863,7 @@ body{overflow-x:clip;}
         <label class="ha-row"><span>위생점검</span><input type="checkbox" id="ha-hyg" onchange="toggleHomeApp('hyg',this.checked)"></label>
       </div>
       <div class="card staff-card">
-        <div style="font-size:15px;font-weight:600;margin-bottom:6px;">CS팀</div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:6px;">FS·CS</div>
         <label class="ha-row"><span>FS·CS 서로 보기</span><input type="checkbox" id="ha-cs" onchange="toggleHomeApp('cs',this.checked)"></label>
       </div>
     </div>
@@ -1173,7 +1176,7 @@ body{overflow-x:clip;}
                   <label class="meal-chip"><input type="checkbox" class="meal-cb" data-day="weekday" value="석" onchange="updateChip(this)"> 석식 <i class="ti ti-clock" style="font-size:11px;opacity:.55;"></i></label>
                   <label class="meal-chip"><input type="checkbox" class="meal-cb" data-day="weekday" value="야" onchange="updateChip(this)"> 야식 <i class="ti ti-clock" style="font-size:11px;opacity:.55;"></i></label>
                 </div>
-                <div style="padding:6px 12px 10px;display:flex;flex-direction:column;gap:6px;" id="meal-time-wrap">
+                <div style="padding:0 12px;display:flex;flex-direction:column;gap:6px;" id="meal-time-wrap">
                   <div class="meal-time-row" data-meal="조" style="display:none;align-items:center;gap:6px;font-size:12px;">
                     <span style="min-width:28px;color:#666;">조식</span>
                     <input type="number" class="meal-cnt" data-meal="조" placeholder="식수" min="0" style="width:72px;padding:4px 8px;border:.5px solid #ccc;border-radius:6px;font-size:12px;font-family:inherit;">
@@ -1307,7 +1310,7 @@ if('serviceWorker' in navigator){
           <div class="sup-form-group"><label>이름 *</label><input type="text" id="sf-name" placeholder="홍길동"></div>
           <div class="sup-form-group"><label>직급</label><input type="text" id="sf-jobtitle" placeholder="주임 / 대리 / 과장 …"></div>
         </div>
-        <div class="sup-form-group"><label>휴대폰 (로그인용) *</label><input type="tel" id="sf-phone" placeholder="01012345678"></div>
+        <div class="sup-form-group"><label>휴대폰 (로그인용) *</label><input type="tel" id="sf-phone" placeholder="010-1234-5678" oninput="formatPhone(this)"></div>
         <label class="sf-inline"><input type="checkbox" id="sf-active" checked> 재직 중</label>
       </div>
     </div>
