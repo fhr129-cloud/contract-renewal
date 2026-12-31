@@ -1153,8 +1153,8 @@ window.switchTeam=function(v){
   setTeam(v);
   closeModal();
   contracts=[]; historyData=[]; supports=[];
+  applyTeamUI();   // 먼저 (담당 직원 목록 거르는 기준이 여기서 정해짐)
   if(lastStaff) applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
-  applyTeamUI();
   startTeamData();
   updateHomeBadge();
   // 보던 화면 그대로 (상세 화면이면 사업장 현황으로)
@@ -1247,7 +1247,16 @@ window.addEventListener('popstate',function(e){
   if(state.modal){ history.back(); return; }
   applyState(state);
 });
+// 다른 화면으로 옮기면 검색어 지우기 (상세 보고 목록으로 돌아올 땐 유지)
+var lastListPage='';
+function clearSearches(){
+  ['support-biz-search','biz-search','admin-search'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
+  var sc=document.getElementById('support-search-count'); if(sc) sc.style.display='none';
+  if(window.renderSupportSearch) try{ renderSupportSearch(''); }catch(e){}
+}
 function applyState(state) {
+  if(state.screen==='home'){ if(lastListPage) clearSearches(); lastListPage=''; }
+  else if(state.screen==='page'){ if(state.page!==lastListPage) clearSearches(); lastListPage=state.page; }
   document.getElementById('home-screen').style.display='none';
   document.getElementById('app').style.display='none';
   document.getElementById('detail-screen').style.display='none';
