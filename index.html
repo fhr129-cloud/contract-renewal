@@ -1330,7 +1330,7 @@ if('serviceWorker' in navigator){
         <div class="sf-sl">팀 설정</div>
         <div class="sf-grid">
           <div class="sup-form-group"><label>담당 팀</label><select id="sf-team" onchange="syncStaffAppUI()"><option value="0">없음</option><option value="1">1팀</option><option value="2">2팀</option><option value="3">3팀</option></select></div>
-          <div class="sup-form-group" id="sf-lead-wrap" style="justify-content:flex-end;"><label class="sf-inline"><input type="checkbox" id="sf-lead"> 팀장</label></div>
+          <div class="sup-form-group" style="flex-direction:row;align-items:flex-end;justify-content:flex-start;gap:18px;padding-bottom:9px;"><label class="sf-inline" id="sf-lead-wrap"><input type="checkbox" id="sf-lead"> 팀장</label><label class="sf-inline"><input type="checkbox" id="sf-resp"> 책임</label></div>
         </div>
         <div class="sf-color-line"><span class="sf-sw-mini" id="sf-color-preview"></span><span id="sf-color-text">표시 색</span><button type="button" class="btn sm" onclick="nextStaffColor()">다른 색</button></div>
       </div>
