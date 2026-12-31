@@ -1,4 +1,4 @@
-import { listenContracts, listenHistory, listenSupports, fetchSupports, setWriteHooks, trashHistRecord, addLog, getLogs, runAutoBackup, addContract, updateContract, deleteContract as _delContract, addHistory, addSupport, updateSupport as _updSupport, updateSupportBizName, deleteSupport as _delSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
+import { listenContracts, listenHistory, listenSupports, listenSupportsOf, fetchSupports, setWriteHooks, trashHistRecord, addLog, getLogs, runAutoBackup, addContract, updateContract, deleteContract as _delContract, addHistory, addSupport, updateSupport as _updSupport, updateSupportBizName, deleteSupport as _delSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
 import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel } from './utils.js';
 import { COORDS } from './coords.js';
 import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, fullName, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
@@ -42,9 +42,27 @@ function resolveCon(c){
 function rebuildSupports(){
   var m={}; Object.keys(supOld).forEach(function(id){ m[id]=supOld[id]; }); rawSupLive.forEach(function(x){ m[x.id]=x; });
   supports=Object.keys(m).map(function(id){ return resolveSup(m[id]); });
+  rebuildBonbu();
   if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
 }
 function rebuildContracts(){ contracts=rawContracts.map(resolveCon); }
+// 운영본부(FS·CS 둘 다) 사람은 상대 팀에서 잡힌 일정도 이 달력 그 사람 줄에 같이 보여줌 (보기만)
+var bonbuRaw=[], bonbuSup=[], bonbuUnsub=null;
+function bonbuNames(){ return staffAll().filter(function(x){ return x.active!==false&&(x.group||'')==='운영본부'; }).map(fullName); }
+function rebuildBonbu(){
+  var names=bonbuNames(), other=getTeam()==='cs'?'FS':'CS';
+  bonbuSup=!names.length?[]:bonbuRaw.filter(function(x){ return x.type!=='team'; }).map(resolveSup)
+    .filter(function(x){ var n=x.staffNames&&x.staffNames.length?x.staffNames:(x.staffName?[x.staffName]:[]); return n.some(function(v){ return names.indexOf(v)>=0; }); })
+    .map(function(x){ return Object.assign({},x,{_x:true, bizName:(x.bizName||'')+' ('+other+')'}); });
+}
+function ensureBonbu(){
+  if(bonbuUnsub||!bonbuNames().length) return;
+  bonbuUnsub=listenSupportsOf(getTeam()==='cs'?'fs':'cs', function(list){
+    bonbuRaw=list; rebuildBonbu();
+    if(currentPage==='support') renderCalendar();
+  }, SUP_FROM);
+}
+function stopBonbu(){ if(bonbuUnsub){ try{ bonbuUnsub(); }catch(e){} } bonbuUnsub=null; bonbuRaw=[]; bonbuSup=[]; }
 // 저장할 때 ID 붙이기
 setWriteHooks(function(d){
   d=Object.assign({},d);
@@ -907,7 +925,7 @@ async function init() {
     lastStaff=list;
     applyStaff(list.length?list:DEFAULT_STAFF);
     rebuildContracts(); rebuildSupports();   // 이름·직급이 바뀌면 일정·책임 표시도 지금 이름으로
-    staffLoaded=true; migrateIdsMaybe();
+    staffLoaded=true; migrateIdsMaybe(); ensureBonbu();
     var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
     if(currentPage&&!modalOpen) renderPage(currentPage);
         if(window.renderStaffAdmin) window.renderStaffAdmin();
@@ -926,6 +944,7 @@ async function init() {
 var teamUnsubs=[];
 function startTeamData(){
   teamUnsubs.forEach(function(f){ try{ f&&f(); }catch(e){} }); teamUnsubs=[];
+  stopBonbu(); ensureBonbu();
   teamUnsubs.push(listenContracts(function(data){
     rawContracts=data; rebuildContracts(); rebuildSupports(); paintHygCount();
     contractsLoaded=true; migrateIdsMaybe();
@@ -1064,6 +1083,7 @@ window.guardSupportEdit=function(id){
   return true;
 };
 function canEditSupport(s){
+  if(s&&s._x) return false;   // 다른 팀에서 잡힌 운영본부 일정은 보기만
   if(viewOnly()) return false;   // 상대 팀 일정은 보기만
   if(isAdmin()||hasEdit()) return true;
   if(!s) return false;
@@ -1549,7 +1569,7 @@ window.changeMonth=function(dir){
 };
 // ── 운영지원: 상대 팀 달력 보기 (보기만) ──
 var calOther=false, otherSup=[], otherUnsub=null;
-function calList(){ return calOther?otherSup:supports; }
+function calList(){ return calOther?otherSup:supports.concat(bonbuSup); }
 function otherStaffOrder(){
   // 상대 팀 직원 줄: 직원관리 순서대로 (CS 달력은 소속 운영팀(CS), FS 달력은 나머지 소속)
   var wantCs=getTeam()!=='cs', out=[];
@@ -1608,8 +1628,9 @@ window.setCalTeam=function(t){
 };
 function filterSupports(){
   if(calOther) return otherSup;
-  if(!staffFilter) return supports;
-  return supports.filter(function(s){
+  var all=supports.concat(bonbuSup);
+  if(!staffFilter) return all;
+  return all.filter(function(s){
     if(s.type==='team') return true;
     var names=s.staffNames&&s.staffNames.length?s.staffNames:(s.staffName?[s.staffName]:[]);
     return names.some(function(n){ return n&&n.includes(staffFilter.split(' ')[0]); });
@@ -1851,7 +1872,7 @@ function supItemHtml(s,dateKey){
   var mealStr=s.meals&&s.meals.length?s.meals.join('/'):'';
   var dateStr=s.date?fmtDate(s.date):'';
   if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+fmtDate(s.dateEnd));
-  var ro=!!s._other||viewOnly();   // 상대 팀 일정: 보기만
+  var ro=!!s._other||!!s._x||viewOnly();   // 상대 팀 일정·다른 팀에서 잡힌 운영본부 일정: 보기만
   var c=ro?null:contracts.find(function(x){ return x.name===s.bizName; });
   var cid=(c&&(!s.type||s.type==='support'))?c.id:'';
   var isPersonal=s.type==='personal',isTeam=s.type==='team';

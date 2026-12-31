@@ -438,3 +438,9 @@ export async function batchUpdate(name, list){
 }
 export async function getMeta(id){ var s=await getDoc(doc(db,'meta',M(id))); return s.exists()?s.data():null; }
 export function setMeta(id,obj){ return setDoc(doc(db,'meta',M(id)), obj); }
+// 다른 팀 일정 (운영본부 사람 일정을 양쪽 달력에 같이 보여주기용, 읽기만)
+export function listenSupportsOf(team, cb, from){
+  var col=collection(db, team==='cs'?'cs_supports':'supports');
+  var ref=from?query(col, where('date','>=',from)):col;
+  return onSnapshot(ref, function(snap){ cb(snap.docs.map(function(d){ return Object.assign({id:d.id}, sanitize(d.data())); })); }, function(e){ console.warn('다른 팀 일정',e.code); });
+}
