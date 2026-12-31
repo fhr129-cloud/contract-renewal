@@ -1,4 +1,4 @@
-import { listenContracts, listenHistory, listenSupports, listenSupportsOf, fetchSupports, setWriteHooks, trashHistRecord, addLog, getLogs, runAutoBackup, addContract, updateContract, deleteContract as _delContract, addHistory, addSupport, updateSupport as _updSupport, updateSupportBizName, deleteSupport as _delSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
+import { listenContracts, listenHistory, listenSupports, listenSupportsOf, listenContractsOf, fetchSupports, setWriteHooks, trashHistRecord, addLog, getLogs, runAutoBackup, addContract, updateContract, deleteContract as _delContract, addHistory, addSupport as _addSupport, updateSupport as _updSupport, updateSupportBizName, deleteSupport as _delSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
 import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel } from './utils.js';
 import { COORDS } from './coords.js';
 import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, fullName, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
@@ -53,7 +53,7 @@ function rebuildBonbu(){
   var names=bonbuNames(), other=getTeam()==='cs'?'FS':'CS';
   bonbuSup=!names.length?[]:bonbuRaw.filter(function(x){ return x.type!=='team'; }).map(resolveSup)
     .filter(function(x){ var n=x.staffNames&&x.staffNames.length?x.staffNames:(x.staffName?[x.staffName]:[]); return n.some(function(v){ return names.indexOf(v)>=0; }); })
-    .map(function(x){ return Object.assign({},x,{_x:true, bizName:(x.bizName||'')+' ('+other+')'}); });
+    .map(function(x){ return Object.assign({},x,{_x:true, _xTeam:other.toLowerCase()}); });
 }
 function ensureBonbu(){
   if(bonbuUnsub||!bonbuNames().length) return;
@@ -66,7 +66,7 @@ function stopBonbu(){ if(bonbuUnsub){ try{ bonbuUnsub(); }catch(e){} } bonbuUnsu
 // 저장할 때 ID 붙이기
 setWriteHooks(function(d){
   d=Object.assign({},d);
-  if(d.bizName&&(!d.type||d.type==='support')){ var c=null; for(var i=0;i<rawContracts.length;i++) if(rawContracts[i].name===d.bizName){ c=rawContracts[i]; break; } d.bizId=c?c.id:(d.bizId||null); }
+  if(d.bizName&&(!d.type||d.type==='support')&&!d.bizId){ var c=null; for(var i=0;i<rawContracts.length;i++) if(rawContracts[i].name===d.bizName){ c=rawContracts[i]; break; } d.bizId=c?c.id:(d.bizId||null); }
   if(Array.isArray(d.staffNames)) d.staffIds=d.staffNames.map(function(n){ var st=staffByName(n); return st&&st.id?st.id:null; });
   return d;
 }, function(d){
@@ -96,8 +96,20 @@ function ensureOldAll(after){
   if(oldAll) return; oldAll=true;
   fetchSupports({}).then(function(r){ if(addOld(r)){ rebuildSupports(); if(after) after(); } }).catch(function(e){ oldAll=false; console.warn('예전 일정',e); });
 }
-function deleteSupport(id){ return _delSupport(id, window.currentUserName||'').then(function(){ if(supOld[id]){ delete supOld[id]; rebuildSupports(); } }); }
-function updateSupport(id,data){ return _updSupport(id,data).then(function(){ if(supOld[id]||String(data.date||'9')<SUP_FROM){ supOld[id]=Object.assign({},supOld[id]||{id:id},data); rebuildSupports(); } }); }
+// 운영본부: 다른 팀 사업장 목록 + 일정이 어느 팀 것인지
+var otherCons=[], otherConsUnsub=null;
+function isBonbuUser(){ return window.myTeam==='both'; }
+function ensureOtherCons(){
+  if(otherConsUnsub||!isBonbuUser()) return;
+  otherConsUnsub=listenContractsOf(getTeam()==='cs'?'fs':'cs', function(l){ otherCons=l.sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); }); });
+}
+function stopOtherCons(){ if(otherConsUnsub){ try{ otherConsUnsub(); }catch(e){} } otherConsUnsub=null; otherCons=[]; }
+function allSup(){ return supports.concat(bonbuSup); }
+function findSup(id){ var l=allSup(); for(var i=0;i<l.length;i++) if(l[i].id===id) return l[i]; return null; }
+function supTeamOf(id){ for(var i=0;i<bonbuSup.length;i++) if(bonbuSup[i].id===id) return bonbuSup[i]._xTeam; return getTeam(); }
+function addSupport(data,t){ return _addSupport(data, t&&t!==getTeam()?t:undefined); }
+function deleteSupport(id){ var t=supTeamOf(id); return _delSupport(id, window.currentUserName||'', t!==getTeam()?t:undefined).then(function(){ if(supOld[id]){ delete supOld[id]; rebuildSupports(); } }); }
+function updateSupport(id,data){ var t=supTeamOf(id); return _updSupport(id,data,t!==getTeam()?t:undefined).then(function(){ if(supOld[id]||String(data.date||'9')<SUP_FROM){ supOld[id]=Object.assign({},supOld[id]||{id:id},data); rebuildSupports(); } }); }
 function deleteContract(id){ return _delContract(id, window.currentUserName||''); }
 var editingId = null;
 var editingSupportId = null;
@@ -944,7 +956,7 @@ async function init() {
 var teamUnsubs=[];
 function startTeamData(){
   teamUnsubs.forEach(function(f){ try{ f&&f(); }catch(e){} }); teamUnsubs=[];
-  stopBonbu(); ensureBonbu();
+  stopBonbu(); ensureBonbu(); stopOtherCons(); ensureOtherCons();
   teamUnsubs.push(listenContracts(function(data){
     rawContracts=data; rebuildContracts(); rebuildSupports(); paintHygCount();
     contractsLoaded=true; migrateIdsMaybe();
@@ -1078,12 +1090,12 @@ window.paintTeamSw=paintTeamSw;
 function canEditContracts(){ return isAdmin()||(hasEdit()&&!viewOnly()); }
 window.canEditContracts=canEditContracts;
 window.guardSupportEdit=function(id){
-  var s=supports.find(function(x){ return x.id===id; });
+  var s=findSup(id);
   if(!canEditSupport(s)){ showToast('본인 일정만 수정/삭제할 수 있어요.'); return false; }
   return true;
 };
 function canEditSupport(s){
-  if(s&&s._x) return false;   // 다른 팀에서 잡힌 운영본부 일정은 보기만
+  if(s&&s._x) return isAdmin()||isBonbuUser();   // 다른 팀에 저장된 운영본부 일정: 운영본부·관리자는 여기서도 고침
   if(viewOnly()) return false;   // 상대 팀 일정은 보기만
   if(isAdmin()||hasEdit()) return true;
   if(!s) return false;
@@ -1872,7 +1884,7 @@ function supItemHtml(s,dateKey){
   var mealStr=s.meals&&s.meals.length?s.meals.join('/'):'';
   var dateStr=s.date?fmtDate(s.date):'';
   if(s.dateEnd&&s.dateEnd!==s.date) dateStr+=(' ~ '+fmtDate(s.dateEnd));
-  var ro=!!s._other||!!s._x||viewOnly();   // 상대 팀 일정·다른 팀에서 잡힌 운영본부 일정: 보기만
+  var ro=!!s._other||(!!s._x&&!(isAdmin()||isBonbuUser()))||viewOnly();   // 상대 팀 일정·다른 팀에서 잡힌 운영본부 일정: 보기만
   var c=ro?null:contracts.find(function(x){ return x.name===s.bizName; });
   var cid=(c&&(!s.type||s.type==='support'))?c.id:'';
   var isPersonal=s.type==='personal',isTeam=s.type==='team';
@@ -1936,7 +1948,7 @@ window.openCalPopupSingle=function(supportId){
 
 window.closeCalPopup=function(){ var p=document.getElementById('cal-popup'); if(p) p.classList.remove('open'); };
 window.editPersonal=function(id){
-  var s=supports.find(function(x){ return x.id===id; }); if(!s) return;
+  var s=findSup(id); if(!s) return;
   if(!canEditSupport(s)){ showToast('본인 일정만 수정할 수 있어요.'); return; }
   closeCalPopup();
   document.getElementById('personal-modal-title').textContent='개인 일정 수정';
@@ -1970,7 +1982,7 @@ window.submitPersonalEdit=async function(id){
   } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 window.editTeam=function(id){
-  var s=supports.find(function(x){ return x.id===id; }); if(!s) return;
+  var s=findSup(id); if(!s) return;
   closeCalPopup();
   document.getElementById('team-modal-title').textContent='팀 공지 수정';
   document.getElementById('team-title').value=s.bizName||'';
@@ -2021,9 +2033,17 @@ function renderSSOptions(q){
     return '<div class="ss-option" onmousedown="selectSS(\''+n+'\')">'+n+'</div>';
   }).join('');
   var listHtml=f.length?f.map(function(c){ return '<div class="ss-option" onmousedown="selectSS(\''+c.name.replace(/'/g,"\\'")+'\')">'+c.name+'</div>'; }).join(''):'';
-  dd.innerHTML=(fixedHtml+listHtml)||'<div class="ss-option" style="color:#aaa;">없음</div>';
+  // 운영본부: 상대 팀 사업장도 아래에 이어서
+  var otherHtml='';
+  if(isBonbuUser()){
+    var of=otherCons.filter(function(c){ return c.name&&(!q||c.name.toLowerCase().includes(q.toLowerCase())); });
+    var ot=getTeam()==='cs'?'fs':'cs';
+    if(of.length) otherHtml='<div class="ss-group">'+(ot==='cs'?'CS':'FS')+' 사업장</div>'+of.map(function(c){ return '<div class="ss-option" onmousedown="selectSS(\''+c.name.replace(/'/g,"\\'")+'\',\''+ot+'\')">'+c.name+'</div>'; }).join('');
+    if(otherHtml&&(fixedHtml+listHtml)) listHtml='<div class="ss-group">'+(getTeam()==='cs'?'CS':'FS')+' 사업장</div>'+listHtml;
+  }
+  dd.innerHTML=(fixedHtml+listHtml+otherHtml)||'<div class="ss-option" style="color:#aaa;">없음</div>';
 }
-window.filterSS=function(){ renderSSOptions(document.getElementById('ss-input').value); document.getElementById('sup-biz').value=''; };
+window.filterSS=function(){ renderSSOptions(document.getElementById('ss-input').value); document.getElementById('sup-biz').value=''; window._ssTeam=''; };
 window.openSS=function(){
   document.getElementById('ss-dropdown').classList.add('open');
   var alreadySelected=document.getElementById('sup-biz').value;
@@ -2042,7 +2062,8 @@ window.supStepsReset=function(showAll){
     var el=document.getElementById(id); if(el) el.style.display=showAll?'':'none';
   });
 };
-window.selectSS=function(name){
+window.selectSS=function(name,team){
+  window._ssTeam=team||'';   // 상대 팀 사업장을 골랐으면 그 팀 ('fs'|'cs')
   document.getElementById('ss-input').value=name;
   document.getElementById('sup-biz').value=name;
   if(name){
@@ -2071,6 +2092,7 @@ window.selectSS=function(name){
 
 // ── 운영지원 모달 ──────────────────────────
 window.openSupportModal=function(){
+  window._ssTeam='';
   editingSupportId=null;
   document.getElementById('sup-modal-title').textContent='운영지원 등록';
   document.getElementById('ss-input').value='';
@@ -2108,19 +2130,27 @@ window.submitSupport=async function(){
   var data={type:'support',bizName:biz,date:date,dateEnd:dateEnd,timeStart:'',timeEnd:'',meals:meals,staffName:staffNames.join(', '),staffNames:staffNames,category:cat,content:content};
   if(getTeam()==='cs'){ var dv=document.getElementById('sup-driver'); data.driver=dv?dv.value.trim():''; }
   try{
-    if(editingSupportId){ await updateSupport(editingSupportId,data); editingSupportId=null; showToast('수정했어요.'); }
-    else{ await addSupport(data); showToast('등록했어요.'); }
+    // 어느 팀에 저장할지: 고른 사업장의 팀 (운영본부가 상대 팀 사업장을 고른 경우)
+    var tgt=window._ssTeam||getTeam();
+    if(tgt!==getTeam()){ var oc=otherCons.filter(function(x){ return x.name===biz; })[0]; if(oc) data.bizId=oc.id; }
+    if(editingSupportId){
+      var from=supTeamOf(editingSupportId);
+      if(from===tgt) await updateSupport(editingSupportId,data);
+      else{ await addSupport(data,tgt); await _delSupport(editingSupportId,'',from!==getTeam()?from:undefined,true); }   // 다른 팀 사업장으로 바꾸면 옮김
+      editingSupportId=null; showToast('수정했어요.');
+    }
+    else{ await addSupport(data,tgt); showToast('등록했어요.'); }
     resetMealChips(); resetStaffChips();
     document.getElementById('sup-submit-btn').innerHTML='<i class="ti ti-check"></i> 등록';
     closeSupportModal();
   } catch(e){ showToast('문제가 생겼어요. 다시 해주세요.'); }
 };
 window.editSupport=function(id){
-  var s=supports.find(function(x){ return x.id===id; }); if(!s) return;
+  var s=findSup(id); if(!s) return;
   if(!canEditSupport(s)){ showToast('본인 일정만 수정할 수 있어요.'); return; }
   editingSupportId=id;
   supStepsReset(true);
-  window.selectSS(s.bizName||'');
+  window.selectSS(s.bizName||'', s._xTeam||'');
   document.getElementById('sup-date').value=s.date||'';
   if(document.getElementById('sup-date-end')) document.getElementById('sup-date-end').value=s.dateEnd||'';
   document.getElementById('sup-cat').value=s.category||'';

@@ -68,6 +68,8 @@ var supHook=null, conHook=null;
 export function setWriteHooks(sh, ch){ supHook=sh; conHook=ch; }
 function withSup(d){ try{ return supHook?supHook(d):d; }catch(e){ return d; } }
 function withCon(d){ try{ return conHook?conHook(d):d; }catch(e){ return d; } }
+function SC(t){ return t?(t==='cs'?'cs_':'')+'supports':C('supports'); }   // 일정 컬렉션 (t: 'fs'|'cs', 없으면 지금 팀)
+function TC(t){ return t?(t==='cs'?'cs_':'')+'trash':C('trash'); }
 function whoPhone(){ return auth.currentUser&&auth.currentUser.email?auth.currentUser.email.split('@')[0]:''; }
 
 export function addContract(data) {
@@ -129,10 +131,10 @@ export function listenHistory(cb) {
   });
 }
 
-export function addSupport(data) {
+export function addSupport(data, t) {
   data=withSup(data);
   var me=auth.currentUser&&auth.currentUser.email?auth.currentUser.email.split('@')[0]:'';
-  return addDoc(collection(db,C('supports')), Object.assign({}, sanitize(data), {
+  return addDoc(collection(db,SC(t)), Object.assign({}, sanitize(data), {
     ownerPhone: me,
     createdAt: serverTimestamp()
   }));
@@ -156,17 +158,17 @@ export async function fetchSupports(o){
   return snap.docs.map(function(d){ return Object.assign({id:d.id}, sanitize(d.data())); });
 }
 
-export async function deleteSupport(id, by) {
-  var ss=await getDoc(doc(db,C('supports'),id));
+export async function deleteSupport(id, by, t, noTrash) {
+  var ss=await getDoc(doc(db,SC(t),id));
   var batch=writeBatch(db);
-  if(ss.exists()){ var d=ss.data(); batch.set(doc(collection(db,C('trash'))), trashDoc('support', [d.bizName||'', d.category||''].filter(Boolean).join(' · ')+(d.date?' ('+d.date+')':''), id, d, null, by)); }
-  batch.delete(doc(db,C('supports'),id));
+  if(ss.exists()&&!noTrash){ var d=ss.data(); batch.set(doc(collection(db,TC(t))), trashDoc('support', [d.bizName||'', d.category||''].filter(Boolean).join(' · ')+(d.date?' ('+d.date+')':''), id, d, null, by)); }
+  batch.delete(doc(db,SC(t),id));
   return batch.commit();
 }
 
-export function updateSupport(id, data) {
+export function updateSupport(id, data, t) {
   data=withSup(data);
-  return updateDoc(doc(db,C('supports'),id), Object.assign({}, sanitize(data), {
+  return updateDoc(doc(db,SC(t),id), Object.assign({}, sanitize(data), {
     updatedAt: serverTimestamp()
   }));
 }
@@ -443,4 +445,11 @@ export function listenSupportsOf(team, cb, from){
   var col=collection(db, team==='cs'?'cs_supports':'supports');
   var ref=from?query(col, where('date','>=',from)):col;
   return onSnapshot(ref, function(snap){ cb(snap.docs.map(function(d){ return Object.assign({id:d.id}, sanitize(d.data())); })); }, function(e){ console.warn('다른 팀 일정',e.code); });
+}
+
+// 다른 팀 사업장 목록 (운영본부가 일정 등록할 때 모든 사업장 검색용)
+export function listenContractsOf(team, cb){
+  return onSnapshot(collection(db, team==='cs'?'cs_contracts':'contracts'), function(snap){
+    cb(snap.docs.map(function(d){ var x=d.data(); return {id:d.id, name:sanitize(x.name||''), terminated:!!x.terminated}; }));
+  }, function(e){ console.warn('다른 팀 사업장',e.code); });
 }
