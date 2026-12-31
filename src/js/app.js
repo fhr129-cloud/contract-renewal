@@ -2674,26 +2674,25 @@ if(ptrPage){
 // 홈 화면에 추가 (PWA 설치)
 var _installPrompt=null;
 var _isStandalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+function showInstallBtns(on){ ['install-home-btn','install-login-btn'].forEach(function(id){ var b=document.getElementById(id); if(b) b.style.display=on?'flex':'none'; }); }
 window.addEventListener('beforeinstallprompt',function(e){
   e.preventDefault();
   _installPrompt=e;
-  if(!_isStandalone){
-    var btn=document.getElementById('install-home-btn');
-    if(btn) btn.style.display='flex';
-  }
+  if(!_isStandalone) showInstallBtns(true);
 });
-var _isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
-if(_isIOS&&!_isStandalone){
-  var iosBtn=document.getElementById('install-home-btn');
-  if(iosBtn) iosBtn.style.display='flex';
+window.addEventListener('appinstalled',function(){ showInstallBtns(false); });
+var _isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+if(_isIOS&&!_isStandalone) showInstallBtns(true);
+// 카카오톡에서 링크를 열면 카톡 안 브라우저라 설치가 안 됨 → 기본 브라우저(크롬·사파리)로 다시 열기
+if(/KAKAOTALK/i.test(navigator.userAgent)&&!_isStandalone){
+  try{ if(!sessionStorage.getItem('kakaoOut')){ sessionStorage.setItem('kakaoOut','1'); location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href); } }catch(e){}
 }
 window.doInstall=async function(){
   if(_installPrompt){
     _installPrompt.prompt();
     var result=await _installPrompt.userChoice;
     if(result.outcome==='accepted'){
-      var btn=document.getElementById('install-home-btn');
-      if(btn) btn.style.display='none';
+      showInstallBtns(false);
       showToast('설치했어요.');
     }
     _installPrompt=null;
