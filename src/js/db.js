@@ -100,7 +100,7 @@ export async function addHistory(contractId, name, record) {
     var ex = snap.data();
     return setDoc(ref, {
       contractId: contractId, name: name,
-      records: ex.records.concat([record]),
+      records: (ex.records||[]).concat([record]),
       updatedAt: serverTimestamp()
     });
   }
@@ -147,7 +147,7 @@ export function updateSupportBizName(id, bizName) {
 
 
 export function updateHistoryName(contractId, name) {
-  return updateDoc(doc(db,C('history'),contractId), { name: name, updatedAt: serverTimestamp() });
+  return setDoc(doc(db,C('history'),contractId), { contractId: contractId, name: name, updatedAt: serverTimestamp() }, { merge: true });   // 이력 문서가 없어도 됨
 }
 
 export function saveHistoryRecords(contractId, name, records) {

@@ -840,7 +840,13 @@ async function init() {
     }
   });
 
-  listenContracts(function(data){
+  startTeamData();
+}
+// 팀 데이터(계약·이력·운영지원) 구독 — FS/CS 바꿀 때 새로 연결
+var teamUnsubs=[];
+function startTeamData(){
+  teamUnsubs.forEach(function(f){ try{ f&&f(); }catch(e){} }); teamUnsubs=[];
+  teamUnsubs.push(listenContracts(function(data){
     contracts=data; paintHygCount();
     paintCsImport();
     if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
@@ -861,8 +867,8 @@ async function init() {
       var c=contracts.find(function(x){ return x.id===window.detailId; });
       if(c) renderDetail(c);
     }
-  });
- listenHistory(function(data){
+  }));
+  teamUnsubs.push(listenHistory(function(data){
     var prevData=historyData;
     historyData=data;
     if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
@@ -873,16 +879,13 @@ async function init() {
       var currLen=curr&&curr.records?curr.records.length:0;
       if(prevLen!==currLen) renderHistTab();
     }
-  });
-  
-  listenSupports(function(data){
+  }));
+  teamUnsubs.push(listenSupports(function(data){
     supports=data;
     if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
     if(currentPage==='support'){ renderCalendar(); renderSupStat(window.supStatTab||'month'); }
     if(currentPage==='dashboard') renderDashboard();
-  });
-  // FS/CS 전환 뒤: 보던 화면으로
-  try{ var rp=sessionStorage.getItem('returnPage'); if(rp){ sessionStorage.removeItem('returnPage'); if(rp!=='home'&&(rp!=='admin'||canEditContracts())) goPage(rp); } }catch(e){}
+  }));
 }
 // ── 로그인 ──────────────────────────
 var _loginPhone='',_isNewUser=false,_appStarted=false;
@@ -1138,14 +1141,26 @@ window.importCsNames=async function(){
 };
 window.switchTeam=function(v){
   v=v==='cs'?'cs':'fs'; if(v===getTeam()) return;
-  try{ localStorage.setItem('fsTeam', v); sessionStorage.setItem('returnPage', currentPage==='detail'?'businesses':(currentPage||'')); }catch(e){}
-  // 바뀌는 앱 이름을 로고 아래에 먼저 보여주고 다시 열기
-  var old=document.getElementById('splash-screen'); if(old) old.remove();
-  var sp=document.createElement('div'); sp.id='splash-screen';
-  sp.style.cssText='position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;';
-  sp.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;gap:16px;animation:fadeSlideUp .4s cubic-bezier(.22,1,.36,1) forwards;"><img src="./logo.jpg" style="width:220px;object-fit:contain;" onerror="this.style.display=\'none\'"><div style="font-size:18px;font-weight:700;color:#185FA5;">'+(v==='cs'?'CS':'FS')+' 사업장 관리</div></div>';
-  document.body.appendChild(sp);
-  setTimeout(function(){ location.reload(); },500);
+  try{ localStorage.setItem('fsTeam', v); }catch(e){}
+  // 로고 아래에 바뀌는 앱 이름을 잠깐 보여줌 (새로고침 없이 바로 바뀜)
+  var old=document.getElementById('team-flash'); if(old) old.remove();
+  var fl=document.createElement('div'); fl.id='team-flash';
+  fl.style.cssText='position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999;transition:opacity .25s ease;';
+  fl.innerHTML='<img src="./logo.jpg" style="width:220px;object-fit:contain;" onerror="this.style.display=\'none\'"><div style="font-size:18px;font-weight:700;color:#185FA5;">'+(v==='cs'?'CS':'FS')+' 사업장 관리</div>';
+  document.body.appendChild(fl);
+  setTimeout(function(){ fl.style.opacity='0'; setTimeout(function(){ fl.remove(); },260); },450);
+  // 팀 바꾸고 데이터 다시 연결
+  setTeam(v);
+  closeModal();
+  contracts=[]; historyData=[]; supports=[];
+  if(lastStaff) applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
+  applyTeamUI();
+  startTeamData();
+  updateHomeBadge();
+  // 보던 화면 그대로 (상세 화면이면 사업장 현황으로)
+  var onDetail=document.getElementById('detail-screen').style.display==='flex';
+  var page=onDetail?'businesses':currentPage;
+  if(page){ var st={screen:'page',page:page}; history.replaceState(st,'',''); applyState(st); }
 };
 // 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
 var homeApps={}, homeAppsUnsub=null, homeAppsLoaded=false;
@@ -2401,9 +2416,11 @@ window.saveContract=async function(){
       var oldName=oldContract?oldContract.name:'';
       await updateContract(editingId,data);
       if(oldName&&oldName!==name){
-        var supsToUpdate=supports.filter(function(s){ return s.bizName===oldName; });
-        for(var i=0;i<supsToUpdate.length;i++) await updateSupportBizName(supsToUpdate[i].id,name);
-        await updateHistoryName(editingId,name);
+        try{   // 이름이 바뀌면 일정·이력 이름도 같이 (실패해도 계약 수정은 된 것)
+          var supsToUpdate=supports.filter(function(s){ return s.bizName===oldName; });
+          for(var i=0;i<supsToUpdate.length;i++) await updateSupportBizName(supsToUpdate[i].id,name);
+          await updateHistoryName(editingId,name);
+        }catch(e2){ console.warn('이름 연동 실패',e2); }
       }
       showToast('수정했어요.');
     } else {
