@@ -2224,11 +2224,10 @@ window.renderBizTab=function(){
       },50);
     }
   } else if(currentBizTab==='resp'){
-    // 책임 목록은 직원 관리에서 (운영팀·팀장 아님·재직), 목록에 없는 책임이 계약에 남아 있으면 뒤에 붙임
-    var tf=window.STAFF_TEAM_FILTER;
-    var ro=staffAll().filter(function(x){ return x.active!==false&&(x.group||'운영')==='운영'&&!x.lead&&(!tf||tf(x)); })
-      .sort(function(a,b){ return (a.order||99)-(b.order||99); }).map(fullName);
-    filtered.forEach(function(c){ if(c.resp&&ro.indexOf(c.resp)<0) ro.push(c.resp); });
+        // 책임 목록: 실제로 사업장 책임으로 지정된 사람만 (직원 관리 순서대로)
+    var used={}; contracts.forEach(function(c){ if(c.resp) used[c.resp]=1; });
+    var ro=staffAll().filter(function(x){ return used[fullName(x)]; }).sort(function(a,b){ return (a.order||99)-(b.order||99); }).map(fullName);
+    Object.keys(used).forEach(function(n){ if(ro.indexOf(n)<0) ro.push(n); });
     var rc=ro.map(function(_,i){ return ['blue','green','amber'][i%3]; });
     var html='<div class="resp-layout">';
     ro.forEach(function(r,i){
