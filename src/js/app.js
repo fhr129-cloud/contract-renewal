@@ -1,14 +1,77 @@
-import { listenContracts, listenHistory, listenSupports, addContract, updateContract, deleteContract, addHistory, addSupport, updateSupport, updateSupportBizName, deleteSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
+import { listenContracts, listenHistory, listenSupports, fetchSupports, setWriteHooks, trashHistRecord, addLog, getLogs, runAutoBackup, addContract, updateContract, deleteContract as _delContract, addHistory, addSupport, updateSupport as _updSupport, updateSupportBizName, deleteSupport as _delSupport,  saveHistoryRecords, importContractNames, sanitize, updateHistoryName, checkAllowedUser, loginUser, registerUser, watchAuth, logoutUser, fetchAllForBackup, listenStaff, syncSiteNames, db, setTeam, getTeam } from './db.js';
 import { calcStatus, STATUS_META, fmtDate, toInputDate, dDiff, dDayLabel, priceLabel } from './utils.js';
 import { COORDS } from './coords.js';
-import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
+import { STAFF_MAP, STAFF_ORDER, DEFAULT_STAFF, applyStaff, teamLead, fullName, getStaffColor, getStaffBorderColor, getStaffBg } from './staff.js';
 import { initAdmin } from './admin.js';
 import { initDashboard } from './dashboard.js';
+import { initRecover, autoBackupMaybe, migrateIdsMaybe } from './recover.js';
 import { renderRegionTab, destroyRegionMap } from './region.js';
 import { collection, doc, query, where, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 var contracts = [];
 var historyData = [];
 var supports = [];
+// ── ID 연결 + 기간별 불러오기 ──────────────────────────
+// 화면에서는 예전처럼 이름(bizName·staffNames·resp)을 쓰되, 저장된 ID가 있으면 지금 이름으로 바꿔서 보여줌
+var rawContracts=[], rawSupLive=[], supOld={};
+var SUP_FROM=(new Date().getFullYear()-1)+'-01-01';   // 작년 1월 1일부터만 실시간 (그 전은 필요할 때)
+function staffAll(){ return lastStaff&&lastStaff.length?lastStaff:DEFAULT_STAFF; }
+function staffById(id){ if(!id) return null; var l=staffAll(); for(var i=0;i<l.length;i++) if(l[i].id===id) return l[i]; return null; }
+function staffByName(n){ if(!n) return null; var l=staffAll(), hit=null; for(var i=0;i<l.length;i++){ if(fullName(l[i])===n) return l[i]; if(!hit&&l[i].name===n) hit=l[i]; } return hit; }
+function resolveSup(sp){
+  var o=sp;
+  if(sp.bizId){ var c=null; for(var i=0;i<rawContracts.length;i++) if(rawContracts[i].id===sp.bizId){ c=rawContracts[i]; break; } if(c&&c.name!==sp.bizName) o=Object.assign({},o,{bizName:c.name}); }
+  if(sp.staffIds&&sp.staffIds.length){
+    var old=sp.staffNames||[], names=sp.staffIds.map(function(id,i){ var st=staffById(id); return st?fullName(st):(old[i]||''); }).filter(Boolean);
+    if(names.join('|')!==old.join('|')) o=Object.assign({},o,{staffNames:names,staffName:names.join(', ')});
+  }
+  return o;
+}
+function resolveCon(c){
+  if(c.respId){ var st=staffById(c.respId); if(st&&fullName(st)!==c.resp) return Object.assign({},c,{resp:fullName(st)}); }
+  return c;
+}
+function rebuildSupports(){
+  var m={}; Object.keys(supOld).forEach(function(id){ m[id]=supOld[id]; }); rawSupLive.forEach(function(x){ m[x.id]=x; });
+  supports=Object.keys(m).map(function(id){ return resolveSup(m[id]); });
+  if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
+}
+function rebuildContracts(){ contracts=rawContracts.map(resolveCon); }
+// 저장할 때 ID 붙이기
+setWriteHooks(function(d){
+  d=Object.assign({},d);
+  if(d.bizName&&(!d.type||d.type==='support')){ var c=null; for(var i=0;i<rawContracts.length;i++) if(rawContracts[i].name===d.bizName){ c=rawContracts[i]; break; } d.bizId=c?c.id:(d.bizId||null); }
+  if(Array.isArray(d.staffNames)) d.staffIds=d.staffNames.map(function(n){ var st=staffByName(n); return st&&st.id?st.id:null; });
+  return d;
+}, function(d){
+  if('resp' in d){ var st=staffByName(d.resp); d=Object.assign({},d,{respId:st&&st.id?st.id:null}); }
+  return d;
+});
+// 예전 일정: 달력에서 그 달로 가거나, 사업장 상세를 열거나, 검색할 때만 불러옴
+var oldMonths={}, oldBiz={}, oldAll=false;
+function addOld(list){ var n=0; list.forEach(function(x){ if(String(x.date||'')<SUP_FROM){ supOld[x.id]=x; n++; } }); return n; }
+function ensureOldRange(from,to,after){
+  if(oldAll||from>=SUP_FROM) return;
+  var end=to<SUP_FROM?to:SUP_FROM, d=new Date(from.slice(0,7)+'-01T00:00:00'), jobs=[];
+  while(true){
+    var k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); if(k+'-01'>=end) break;
+    var nx=new Date(d.getFullYear(),d.getMonth()+1,1), nk=nx.getFullYear()+'-'+String(nx.getMonth()+1).padStart(2,'0')+'-01';
+    if(!oldMonths[k]){ oldMonths[k]=1; jobs.push(fetchSupports({from:k+'-01',to:nk})); }
+    d=nx;
+  }
+  if(!jobs.length) return;
+  Promise.all(jobs).then(function(rs){ var n=0; rs.forEach(function(r){ n+=addOld(r); }); if(n){ rebuildSupports(); if(after) after(); } }).catch(function(e){ console.warn('예전 일정',e); });
+}
+function ensureOldBiz(c,after){
+  if(oldAll||!c||oldBiz[c.id]) return; oldBiz[c.id]=1;
+  Promise.all([fetchSupports({bizId:c.id}),fetchSupports({bizName:c.name})]).then(function(rs){ var n=addOld(rs[0])+addOld(rs[1]); if(n){ rebuildSupports(); if(after) after(); } }).catch(function(e){ console.warn('예전 일정',e); });
+}
+function ensureOldAll(after){
+  if(oldAll) return; oldAll=true;
+  fetchSupports({}).then(function(r){ if(addOld(r)){ rebuildSupports(); if(after) after(); } }).catch(function(e){ oldAll=false; console.warn('예전 일정',e); });
+}
+function deleteSupport(id){ return _delSupport(id, window.currentUserName||'').then(function(){ if(supOld[id]){ delete supOld[id]; rebuildSupports(); } }); }
+function updateSupport(id,data){ return _updSupport(id,data).then(function(){ if(supOld[id]||String(data.date||'9')<SUP_FROM){ supOld[id]=Object.assign({},supOld[id]||{id:id},data); rebuildSupports(); } }); }
+function deleteContract(id){ return _delContract(id, window.currentUserName||''); }
 var editingId = null;
 var editingSupportId = null;
 var currentPage = '';
@@ -45,6 +108,7 @@ window.renderSupportSearch=function(val){
     return;
   }
   supportBizFilter=q;
+  ensureOldAll(function(){ var e=document.getElementById('support-biz-search'); if(e&&e.value.trim()) window.renderSupportSearch(e.value); });   // 검색은 예전 일정까지
   if(calCard) calCard.style.display='none';
   if(supStatCard) supStatCard.style.display='none';
   var calBtns=document.getElementById('cal-toolbar-btns');
@@ -474,7 +538,9 @@ window.delHistRow=async function(idx){
   var prevRecord=records.length?records[records.length-1]:null;
     var c=contracts.find(function(x){ return x.id===editingId; });
   try{
+  try{ await trashHistRecord(editingId,(c&&c.name)||h.name||'',deletedRecord,window.currentUserName||''); }catch(e0){ console.warn('휴지통',e0); }
   await saveHistRecords(records,h.name);
+  logContract(editingId,(c&&c.name)||h.name||'','histDel',[{f:'이력',a:fmtDate(deletedRecord.startDate)+' ~ '+fmtDate(deletedRecord.endDate),b:'삭제'}]);
   if(isTerminate){
     var restoreStart=prevRecord&&prevRecord.startDate?prevRecord.startDate:(c&&c.startDate?c.startDate:'');
     var restoreEnd=prevRecord&&prevRecord.endDate?prevRecord.endDate:(c&&c.endDate?c.endDate:'');
@@ -610,6 +676,8 @@ window.saveHistForm=async function(idx){
         if(lastRecord.addType==='terminate') updateData.terminated=true;
      await updateContract(editingId,stampEdit(updateData));
   }
+  var hAct=newRecord.addType==='renewal'?'renew':newRecord.addType==='terminate'?'terminate':idx===-1?'histAdd':'histEdit';
+  logContract(editingId,c?c.name:'',hAct,updateData?diffContract(c,updateData):[]);
   }catch(e){ console.error(e); showToast('저장하지 못했어요.'); return; }
   closeHistForm(); showToast(idx===-1?'이력을 추가했어요.':'이력을 수정했어요.');
   renderHistTab();
@@ -825,9 +893,12 @@ window.submitTeam=async function(){
 
 // ── 초기화 ──────────────────────────
 async function init() {
+  autoBackupMaybe();
   listenStaff(function(list){
     lastStaff=list;
     applyStaff(list.length?list:DEFAULT_STAFF);
+    rebuildContracts(); rebuildSupports();   // 이름·직급이 바뀌면 일정·책임 표시도 지금 이름으로
+    staffLoaded=true; migrateIdsMaybe();
     var modalOpen=document.getElementById('modal-overlay').classList.contains('open');
     if(currentPage&&!modalOpen) renderPage(currentPage);
         if(window.renderStaffAdmin) window.renderStaffAdmin();
@@ -847,7 +918,8 @@ var teamUnsubs=[];
 function startTeamData(){
   teamUnsubs.forEach(function(f){ try{ f&&f(); }catch(e){} }); teamUnsubs=[];
   teamUnsubs.push(listenContracts(function(data){
-    contracts=data; paintHygCount();
+    rawContracts=data; rebuildContracts(); rebuildSupports(); paintHygCount();
+    contractsLoaded=true; migrateIdsMaybe();
     paintCsImport();
     if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
     ssOptions=data.slice().sort(function(a,b){ return a.name.localeCompare(b.name,'ko'); });
@@ -881,11 +953,10 @@ function startTeamData(){
     }
   }));
   teamUnsubs.push(listenSupports(function(data){
-    supports=data;
-    if(window.syncDashData) window.syncDashData(contracts,historyData,supports);
+    rawSupLive=data; rebuildSupports();
     if(currentPage==='support'){ renderCalendar(); renderSupStat(window.supStatTab||'month'); }
     if(currentPage==='dashboard') renderDashboard();
-  }));
+  }, SUP_FROM));
 }
 // ── 로그인 ──────────────────────────
 var _loginPhone='',_isNewUser=false,_appStarted=false;
@@ -1006,6 +1077,10 @@ initAdmin({
   mealsDisplay:mealsDisplay,
   deleteContract:deleteContract
 });
+var contractsLoaded=false, staffLoaded=false;
+initRecover({ isAdmin:function(){ return isAdmin(); }, hasEdit:function(){ return hasEdit(); }, showToast:function(m){ showToast(m); },
+  rawContracts:function(){ return rawContracts; }, staffByName:function(n){ return staffByName(n); },
+  ready:function(){ return contractsLoaded&&staffLoaded; } });
 initDashboard({
   priceHistLabel:priceHistLabel,
   localDateStr:localDateStr,
@@ -1152,7 +1227,7 @@ window.switchTeam=function(v){
   // 팀 바꾸고 데이터 다시 연결
   setTeam(v);
   closeModal();
-  contracts=[]; historyData=[]; supports=[];
+  contractsLoaded=false; contracts=[]; historyData=[]; supports=[]; rawContracts=[]; rawSupLive=[]; supOld={}; oldMonths={}; oldBiz={}; oldAll=false;
   applyTeamUI();   // 먼저 (담당 직원 목록 거르는 기준이 여기서 정해짐)
   if(lastStaff) applyStaff(lastStaff.length?lastStaff:DEFAULT_STAFF);
   startTeamData();
@@ -1165,7 +1240,8 @@ window.switchTeam=function(v){
 // 홈 화면 앱 켜기/끄기 (관리자 → 홈 화면 탭에서 체크). 끄면 모든 직원 홈에서 버튼이 사라짐
 var homeApps={}, homeAppsUnsub=null, homeAppsLoaded=false;
 function applyHomeApps(){
-  var car=!!window._canCar&&homeApps.car!==false, hyg=!!window._canHyg&&homeApps.hyg!==false;
+  // 설정을 불러오기 전엔 숨김 (켜져 있다고 가정했다가 꺼지면서 깜빡이던 문제)
+  var car=homeAppsLoaded&&!!window._canCar&&homeApps.car!==false, hyg=homeAppsLoaded&&!!window._canHyg&&homeApps.hyg!==false;
   var hl=document.querySelector('a.home-link[href="./car/"]'); if(hl) hl.style.display=car?'':'none';
   var hh=document.querySelector('a.home-link[href="./hygiene/"]'); if(hh) hh.style.display=hyg?'':'none';
   if(hyg) startHygCount();
@@ -1177,7 +1253,7 @@ function applyHomeApps(){
 function listenHomeApps(){
   if(homeAppsUnsub) return;
   homeAppsUnsub=onSnapshot(doc(db,'meta','homeApps'), function(s){ homeApps=s.exists()?s.data():{}; window.HOME_APPS=homeApps; homeAppsLoaded=true; applyHomeApps(); },
-    function(e){ console.warn('홈 화면 설정', e.code); applyHomeApps(); });
+    function(e){ console.warn('홈 화면 설정', e.code); homeAppsLoaded=true; applyHomeApps(); });
 }
 // apps 필드가 없으면(기존 직원) 모든 앱 허용
 function hasAppAccess(info,app){ return !info||!info.apps||info.apps.indexOf(app)>=0; }
@@ -1273,7 +1349,7 @@ function applyState(state) {
     var actions=document.getElementById('top-actions'); actions.innerHTML='';
         if(state.page==='admin') actions.innerHTML='<button class="btn primary" onclick="openAddModal()"><i class="ti ti-plus"></i> 추가</button>'+(isAdmin()?'<button class="btn" onclick="toggleAdminMore(this)" aria-label="더보기"><i class="ti ti-dots"></i> 더보기</button>':'');
     // 계약 수정 권한만 있으면 '사업장 계약' 탭만
-    ['staff','home'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=isAdmin()?'':'none'; });
+    ['staff','home','recover'].forEach(function(t){ var b=document.querySelector('#admin-tabs [data-t="'+t+'"]'); if(b) b.style.display=isAdmin()?'':'none'; });
     ['dashboard','support','businesses','admin'].forEach(function(p){
       var el=document.getElementById('page-'+p); if(el) el.style.display=p===state.page?'block':'none';
     });
@@ -1365,6 +1441,7 @@ function renderDetail(c) {
       '<span class="hist-price">'+(r.addType==='terminate'?'':priceHistLabel(r))+'</span></div>'+
       (r.note?'<div style="font-size:11px;color:#888;padding:2px 0 6px 8px;white-space:pre-line;">'+r.note+'</div>':'');
   }).join(''):'<div style="color:#aaa;font-size:13px;padding:12px 0;">히스토리 없음</div>';
+  ensureOldBiz(c,function(){ if(window.detailId===c.id) renderDetail(contracts.find(function(x){ return x.id===c.id; })||c); });
   var bizSups=supports.filter(function(sp){ return sp.bizName===c.name&&(!sp.type||sp.type==='support'); }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||''); });
   var supHtml=bizSups.length?bizSups.map(function(sp){
     var staffStr=sp.staffNames&&sp.staffNames.length?sp.staffNames.join(', '):(sp.staffName||'');
@@ -1398,7 +1475,8 @@ function renderDetail(c) {
     '<div class="detail-row"><span class="detail-label">특이사항</span><span class="detail-val">'+(c.note||'-')+'</span></div>'+
     '</div>'+
     '<div class="detail-section"><div class="detail-section-title">계약 히스토리</div>'+histHtml+'</div>'+
-        '<div class="detail-section"><div class="detail-section-title">운영지원 이력</div>'+supHtml+'</div>'+fmtEdited(c);
+        '<div class="detail-section"><div class="detail-section-title">운영지원 이력</div>'+supHtml+'</div>'+'<div id="detail-logs" data-cid="'+c.id+'"></div>';
+  paintDetailLogs(c);
 }
 
 // ── 달력 ──────────────────────────
@@ -1538,10 +1616,12 @@ function renderCalendar(){
     var end=new Date(base.getFullYear(),base.getMonth(),base.getDate()+6);
     var baseM=base.getMonth()+1,endM=end.getMonth()+1;
     var p2=function(n){ return String(n).padStart(2,'0'); };
+    ensureOldRange(localDateStr(base),localDateStr(new Date(end.getFullYear(),end.getMonth(),end.getDate()+1)),renderCalendar);
     if(el) el.textContent=window.innerWidth<=600?p2(baseM)+'.'+p2(base.getDate())+' ~ '+p2(endM)+'.'+p2(end.getDate()):p2(baseM)+'월 '+p2(base.getDate())+'일 ~ '+p2(endM)+'월 '+p2(end.getDate())+'일';
     renderWeekView();
     return;
   }
+  ensureOldRange(localDateStr(new Date(calYear,calMonth,-6)),localDateStr(new Date(calYear,calMonth+1,8)),renderCalendar);
   if(el) el.textContent=calYear+'년 '+(calMonth+1)+'월';
   renderMonthView();
 }
@@ -2142,7 +2222,12 @@ window.renderBizTab=function(){
       },50);
     }
   } else if(currentBizTab==='resp'){
-    var ro=['이소영 주임','김상준 주임','견병록 매니저'],rc=['blue','green','amber'];
+    // 책임 목록은 직원 관리에서 (운영팀·팀장 아님·재직), 목록에 없는 책임이 계약에 남아 있으면 뒤에 붙임
+    var tf=window.STAFF_TEAM_FILTER;
+    var ro=staffAll().filter(function(x){ return x.active!==false&&(x.group||'운영')==='운영'&&!x.lead&&(!tf||tf(x)); })
+      .sort(function(a,b){ return (a.order||99)-(b.order||99); }).map(fullName);
+    filtered.forEach(function(c){ if(c.resp&&ro.indexOf(c.resp)<0) ro.push(c.resp); });
+    var rc=ro.map(function(_,i){ return ['blue','green','amber'][i%3]; });
     var html='<div class="resp-layout">';
     ro.forEach(function(r,i){
       var rid='rb'+i,list=filtered.filter(function(c){ return c.resp===r; }).sort(bizSort);
@@ -2355,7 +2440,8 @@ window.openEditModal=function(id){
   document.getElementById('f-name').value=c.name||'';
   document.getElementById('f-addr').value=c.addr||'';
   document.getElementById('f-team').value=c.team||1;
-  document.getElementById('f-resp').value=c.resp||'';
+  var rsel=document.getElementById('f-resp'); rsel.value=c.resp||'';
+  if(c.resp&&rsel.value!==c.resp){ var op=document.createElement('option'); op.textContent=c.resp; rsel.appendChild(op); rsel.value=c.resp; }   // 퇴사 등으로 목록에 없는 사람도 지워지지 않게
   document.getElementById('f-startDate').value=toInputDate(c.startDate);
   document.getElementById('f-endDate').value=toInputDate(c.endDate);
   document.getElementById('f-price').value=c.price||'';
@@ -2424,6 +2510,7 @@ window.saveContract=async function(){
       var oldContract=contracts.find(function(x){ return x.id===editingId; });
       var oldName=oldContract?oldContract.name:'';
       await updateContract(editingId,data);
+      var chg=diffContract(oldContract,data); if(chg.length) logContract(editingId,name,'edit',chg);
       if(oldName&&oldName!==name){
         try{   // 이름이 바뀌면 일정·이력 이름도 같이 (실패해도 계약 수정은 된 것)
           var supsToUpdate=supports.filter(function(s){ return s.bizName===oldName; });
@@ -2435,6 +2522,7 @@ window.saveContract=async function(){
     } else {
       var ref=await addContract(data);
       editingId=ref.id;
+      logContract(ref.id,name,'add',[]);
       await addHistory(ref.id,name,{startDate:data.startDate,endDate:data.endDate,price:data.price,note:data.note,updatedAt:new Date().toISOString()});
       showToast('추가했어요.');
     }
@@ -2450,12 +2538,67 @@ function fmtEdited(c){
   var d=new Date(c.editedAt), p=function(n){ return String(n).padStart(2,'0'); };
   return '<div style="font-size:11px;color:#999;text-align:right;margin:4px 2px 0;">마지막 수정: '+(c.editedBy||'-')+' · '+d.getFullYear()+'.'+p(d.getMonth()+1)+'.'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+'</div>';
 }
+// ── 변경 기록 ──────────────────────────
+var LOG_ACT={add:'사업장 등록',edit:'수정',delete:'삭제',restore:'되돌림',renew:'재계약',terminate:'해지',histAdd:'계약 이력 추가',histEdit:'계약 이력 수정',histDel:'계약 이력 삭제'};
+function logFields(){ return [['name','사업장명'],['addr','소재지'],['cat','구분'],['team','팀'],['resp',getTeam()==='cs'?'담당 직원':'책임'],['startDate','계약 시작일'],['endDate','계약 종료일'],['price','계약단가'],['vatIncl','VAT'],['priceType','단가 구분'],['avgMeals','식수'],['note','특이사항'],['terminated','해지']]; }
+function logVal(k,v){
+  if(v==null||v===''||(k==='price'&&!v)) return '-';
+  if(k==='startDate'||k==='endDate') return fmtDate(v);
+  if(k==='price') return Number(v).toLocaleString()+'원';
+  if(k==='vatIncl') return v?'포함':'별도';
+  if(k==='priceType') return {'per-meal':'식수 단가','management':'관리비제','fixed':'월 고정금액'}[v]||v;
+  if(k==='team') return v+'팀';
+  if(k==='cat') return {center:'지역아동센터',school:'고등학교'}[v]||'산업체';
+  if(k==='terminated') return v?'해지':'-';
+  if(k==='avgMeals') return Number(v).toLocaleString()+'명';
+  return String(v).replace(/\n/g,' ');
+}
+function diffContract(prev,next){
+  prev=prev||{}; var ch=[];
+  logFields().forEach(function(f){
+    var k=f[0]; if(!(k in next)) return;
+    if(k==='cat'&&getTeam()!=='cs') return;
+    if(k==='vatIncl'&&!!prev[k]===!!next[k]) return;
+    var a=logVal(k,prev[k]), b=logVal(k,next[k]); if(a!==b) ch.push({f:f[1],a:a,b:b});
+  });
+  [['contacts','담당자'],['nutritionists',getTeam()==='cs'?'배송기사':'담당 영양사']].forEach(function(f){
+    if(!(f[0] in next)) return;
+    var nm=function(l){ return (l||[]).map(function(x){ return x.name||x.phone||x.tel||''; }).filter(Boolean).join(', ')||'-'; };
+    if(JSON.stringify(prev[f[0]]||[])!==JSON.stringify(next[f[0]]||[])){ var a=nm(prev[f[0]]), b=nm(next[f[0]]); ch.push({f:f[1],a:a,b:a===b?b+' (연락처 등)':b}); }
+  });
+  if('meals' in next){ var ma=mealsDisplay(prev.meals)||'-', mb=mealsDisplay(next.meals)||'-'; if(ma!==mb) ch.push({f:'운영 끼니',a:ma,b:mb}); }
+  return ch;
+}
+function logContract(cid,name,action,changes){
+  if(!cid) return;
+  delete logCache[cid];
+  addLog({cid:cid,name:name||'',action:action,changes:changes||[],by:window.currentUserName||''}).catch(function(e){ console.warn('기록 실패',e); });
+}
+window.logContract=logContract;
+var logCache={};
+function fmtLogTime(iso){ var d=new Date(iso), p=function(n){ return String(n).padStart(2,'0'); }; var y=d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'.'; return y+p(d.getMonth()+1)+'.'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+function logRowsHtml(list){
+  return list.map(function(l){
+    var head=l.action==='edit'&&l.changes&&l.changes.length?'':'<div style="font-weight:600;">'+escHtml(LOG_ACT[l.action]||l.action)+'</div>';
+    var body=(l.changes||[]).map(function(c){ return '<div>'+escHtml(c.f)+' <span style="color:#999;">'+escHtml(c.a)+'</span> → <b style="font-weight:600;">'+escHtml(c.b)+'</b></div>'; }).join('');
+    return '<div class="log-row">'+head+body+'<div class="log-sub">'+escHtml(l.by||'-')+' · '+fmtLogTime(l.at)+'</div></div>';
+  }).join('');
+}
+function paintDetailLogs(c){
+  var el=document.getElementById('detail-logs'); if(!el||el.getAttribute('data-cid')!==c.id) return;
+  var list=logCache[c.id];
+  if(!list){ getLogs(c.id).then(function(r){ logCache[c.id]=r; paintDetailLogs(c); }).catch(function(e){ console.warn(e); el.innerHTML=fmtEdited(c); }); return; }
+  if(!list.length){ el.innerHTML=fmtEdited(c); return; }
+  var more=list.length>5&&el.getAttribute('data-all')!=='1';
+  el.innerHTML='<div class="detail-section"><div class="detail-section-title" style="display:flex;justify-content:space-between;align-items:center;">변경 기록'+(more?'<button class="btn sm" onclick="this.closest(\'#detail-logs\').setAttribute(\'data-all\',\'1\');showDetailLogsAll()">더보기 ('+list.length+')</button>':'')+'</div>'+logRowsHtml(more?list.slice(0,5):list)+'</div>';
+}
+window.showDetailLogsAll=function(){ var c=contracts.find(function(x){ return x.id===window.detailId; }); if(c) paintDetailLogs(c); };
 window.handleDelete=async function(id,name){
     // 실수 방지: 사업장 이름을 그대로 쳐야 삭제됨 (계약과 이력이 모두 지워지고 되돌릴 수 없음)
-  var typed=prompt('정말 삭제하려면 사업장 이름을 그대로 입력하세요.\n삭제하면 계약과 이력이 모두 지워지고 되돌릴 수 없어요.\n(계약이 끝난 곳은 삭제 대신 "해지"로 처리하면 기록이 남아요)\n\n'+name);
+  var typed=prompt('정말 삭제하려면 사업장 이름을 그대로 입력하세요.\n삭제한 사업장은 휴지통에 30일 보관돼요 (관리자가 되돌릴 수 있어요).\n(계약이 끝난 곳은 삭제 대신 "해지"로 처리하면 기록이 남아요)\n\n'+name);
   if(typed===null) return;
   if(typed.replace(/\s/g,'')!==name.replace(/\s/g,'')){ showToast('이름이 달라서 삭제하지 않았어요.'); return; }
-  try{ await deleteContract(id); showToast(name+' 삭제했어요.'); window.renderAdmin(); } catch(e){ showToast('삭제하지 못했어요.'); }
+  try{ await deleteContract(id); logContract(id,name,'delete',[]); showToast(name+' 삭제했어요. (휴지통에 30일 보관)'); window.renderAdmin(); } catch(e){ showToast('삭제하지 못했어요.'); }
 };
 
 function addRipple(e){

@@ -73,11 +73,11 @@ export function initAdmin(ctx){
       return;
     }
     var days=backupInfo.at?Math.floor((Date.now()-new Date(backupInfo.at).getTime())/86400000):null;
-    var old=days===null||days>=7;
+    var old=days===null||days>=30;   // 매일 자동 백업은 앱 안에 따로 있음 → 파일은 한 달에 한 번
     var when=days===null?'기록 없음':days===0?'오늘':days+'일 전';
     el.className='backup-note'+(old?' warn':'');
     el.innerHTML='<i class="ti ti-database'+(old?'-exclamation':'')+'"></i><span>마지막 백업: <b>'+when+'</b>'+(backupInfo.by?' ('+String(backupInfo.by).replace(/[<>&"]/g,'')+')':'')+
-      (old?' · 일주일에 한 번은 백업해 두세요.':'')+'</span>'+(old?'<button class="btn sm" onclick="downloadBackup()">지금 백업</button>':'');
+      (old?' · 한 달에 한 번은 파일로 받아 두세요.':'')+'</span>'+(old?'<button class="btn sm" onclick="downloadBackup()">파일 받기</button>':'');
   };
   window.syncContractsFromHistory=async function(){
     if(!confirm('히스토리 마지막 record 기준으로 전체 계약정보를 업데이트할까요?')) return;
@@ -165,9 +165,12 @@ export function initAdmin(ctx){
     window._adminTab=t;
     document.querySelectorAll('#admin-tabs .tab-btn').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-t')===t); });
     var c=document.getElementById('admin-contracts'), s=document.getElementById('admin-staff'), h=document.getElementById('admin-home');
-    if(c) c.style.display=(t==='staff'||t==='home')?'none':'';
+    var r=document.getElementById('admin-recover');
+    if(c) c.style.display=(t==='staff'||t==='home'||t==='recover')?'none':'';
     if(s) s.style.display=t==='staff'?'':'none';
     if(h) h.style.display=t==='home'?'':'none';
+    if(r) r.style.display=t==='recover'?'':'none';
+    if(t==='recover'&&window.renderRecover) window.renderRecover();
     if(t==='home') window.renderHomeAppsAdmin();
     if(t==='staff'){ if(!rolesLoaded) loadRoles(); window.renderStaffAdmin(); }
   };
@@ -363,7 +366,7 @@ export function initAdmin(ctx){
     var s=(window.STAFF_ALL||[]).filter(function(x){ return x.id===editingStaffId; })[0], p=s?digits(s.phone):'';
     if(p&&p===myPhoneNow()){ showToast('내 계정은 삭제할 수 없어요.'); return; }
     if(!confirm('이 직원을 명단에서 완전히 삭제할까요?\n로그인도 같이 막혀요.\n(퇴사자는 삭제보다 "재직 중" 체크를 끄는 걸 권장해요 — 과거 일정의 이름·색이 유지됩니다)')) return;
-    try{ if(p){ await removeAllowedUser(p); delete roles[p]; } await deleteStaff(editingStaffId); showToast('삭제했어요. 로그인도 막혔어요.'); closeStaffModal(); }
+    try{ if(p){ await removeAllowedUser(p); delete roles[p]; } await deleteStaff(editingStaffId, window.currentUserName||''); showToast('삭제했어요. 로그인도 막혔어요.'); closeStaffModal(); }
     catch(e){ console.error(e); showToast('삭제 실패: '+(e.message||'')); }
   };
 }
