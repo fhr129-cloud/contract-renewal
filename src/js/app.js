@@ -15,9 +15,16 @@ var supports = [];
 var rawContracts=[], rawSupLive=[], supOld={};
 var SUP_FROM=(new Date().getFullYear()-1)+'-01-01';   // 작년 1월 1일부터만 실시간 (그 전은 필요할 때)
 function staffAll(){ return lastStaff&&lastStaff.length?lastStaff:DEFAULT_STAFF; }
+// 책임: 직원 관리 '책임' 체크. 아직 아무도 체크 안 했으면 예전 책임 3명
+var OLD_RESP=['이소영','김상준','견병록'];
+function isRespStaff(x){
+  var l=staffAll(), any=l.some(function(y){ return y.respRole===true; });
+  return any?x.respRole===true:OLD_RESP.indexOf(x.name)>=0;
+}
+window.isRespStaff=isRespStaff;
 function staffById(id){ if(!id) return null; var l=staffAll(); for(var i=0;i<l.length;i++) if(l[i].id===id) return l[i]; return null; }
 function staffByName(n){ if(!n) return null; var l=staffAll(), hit=null; for(var i=0;i<l.length;i++){ if(fullName(l[i])===n) return l[i]; if(!hit&&l[i].name===n) hit=l[i]; } return hit; }
-var OLD_FIXED={'온정본사':'본사','온정CS':'CS'};
+var OLD_FIXED={'온정본사':'본사','온정CS':'CS'};   // 예전 이름으로 저장된 일정도 새 이름으로
 function resolveSup(sp){
   var o=sp;
   if(OLD_FIXED[sp.bizName]) o=Object.assign({},o,{bizName:OLD_FIXED[sp.bizName]});
@@ -1142,7 +1149,7 @@ function applyTeamUI(){
   var rb=document.querySelector('.tab-btn[onclick="setBizTab(\'resp\')"]'); if(rb) rb.textContent=cs?'담당별':'책임별';
   var rl=document.getElementById('lbl-resp'); if(rl) rl.textContent=cs?'담당 직원':'책임';
   // CS는 팀·책임 구분 없이 한 팀: 담당은 CS 직원 누구나
-  window.STAFF_RESP_FILTER=cs?function(){ return true; }:null;
+  window.STAFF_RESP_FILTER=cs?function(){ return true; }:isRespStaff;
   var bt=document.querySelector('.tab-btn[onclick="setBizTab(\'team\')"]'); if(bt) bt.textContent=cs?'전체':'팀별';
   var ft=document.getElementById('f-team'); if(ft&&ft.parentNode) ft.parentNode.style.display=cs?'none':'';
 }
@@ -1984,7 +1991,7 @@ window.openTypeSelectWithStaff=function(date,staffName){
 function initSS(){ renderSSOptions(''); }
 function renderSSOptions(q){
   var dd=document.getElementById('ss-dropdown'); if(!dd) return;
-      var fixed=getTeam()==='cs'?['본사']:['본사','CS'];
+  var fixed=getTeam()==='cs'?['본사']:['본사','CS'];
   var fixedFiltered=fixed.filter(function(n){ return !q||n.toLowerCase().includes(q.toLowerCase()); });
   var f=ssOptions.filter(function(c){ return !q||c.name.toLowerCase().includes(q.toLowerCase()); });
   var fixedHtml=fixedFiltered.map(function(n){
@@ -2224,14 +2231,13 @@ window.renderBizTab=function(){
       },50);
     }
   } else if(currentBizTab==='resp'){
-        // 책임 목록: 실제로 사업장 책임으로 지정된 사람만 (직원 관리 순서대로)
-    var used={}; contracts.forEach(function(c){ if(c.resp) used[c.resp]=1; });
-    var ro=staffAll().filter(function(x){ return used[fullName(x)]; }).sort(function(a,b){ return (a.order||99)-(b.order||99); }).map(fullName);
-    Object.keys(used).forEach(function(n){ if(ro.indexOf(n)<0) ro.push(n); });
+    // 책임 목록: 직원 관리에서 '책임' 체크한 재직자 (순서대로). 그 외 사람이 책임인 사업장은 맨 끝 '그 외'로
+    var ro=staffAll().filter(function(x){ return x.active!==false&&isRespStaff(x); }).sort(function(a,b){ return (a.order||99)-(b.order||99); }).map(fullName);
+    if(filtered.some(function(c){ return ro.indexOf(c.resp||'')<0; })) ro.push('그 외');
     var rc=ro.map(function(_,i){ return ['blue','green','amber'][i%3]; });
     var html='<div class="resp-layout">';
     ro.forEach(function(r,i){
-      var rid='rb'+i,list=filtered.filter(function(c){ return c.resp===r; }).sort(bizSort);
+      var rid='rb'+i,list=filtered.filter(function(c){ return r==='그 외'?ro.indexOf(c.resp||'')<0:c.resp===r; }).sort(bizSort);
       html+='<div><div class="team-header '+rc[i]+'" onclick="toggleTeam(\''+rid+'\')"><i class="ti ti-user"></i> '+r+' <span>'+list.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&list.length?' open':'')+'" id="'+rid+'">'+list.map(bizCard).join('')+'</div></div>';
     });
     el.innerHTML=html+'</div>';

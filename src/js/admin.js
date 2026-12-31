@@ -231,7 +231,7 @@ export function initAdmin(ctx){
         (drag&&orderMode?'<span class="staff-grip" title="끌어서 순서 바꾸기"><i class="ti ti-grip-vertical"></i></span>':'')+
         '<span class="staff-swatch" style="background:'+esc(s.bg||'#f0f0ec')+';border-color:'+esc(s.border||'#ccc')+';color:'+esc(s.color||'#444')+'">'+esc(s.name.slice(0,1))+'</span>'+
         '<span class="staff-name">'+esc(fullName(s))+'</span>'+
-        '<span class="staff-meta">'+[permBadges(s),(hasApp(s,'fs')&&s.team?s.team+'팀'+(s.lead?' 팀장':''):'')].filter(Boolean).join(' · ')+'</span>'+
+        '<span class="staff-meta">'+[permBadges(s),(hasApp(s,'fs')&&s.team?s.team+'팀'+(s.lead?' 팀장':''):''),(window.isRespStaff&&window.isRespStaff(s)?'책임':'')].filter(Boolean).join(' · ')+'</span>'+
         (orderMode&&drag?'':'<button class="btn sm" onclick="openStaffModal(\''+s.id+'\')"><i class="ti ti-pencil"></i> 수정</button>')+'</div>';
     }
     var h='<div class="staff-order-bar'+(orderMode?' on':'')+'">'+(orderMode
@@ -284,6 +284,7 @@ export function initAdmin(ctx){
     document.getElementById('sf-jobtitle').value=s?s.title||'':'';
     document.getElementById('sf-team').value=s?String(s.team||0):'0';
     document.getElementById('sf-lead').checked=!!(s&&s.lead);
+    document.getElementById('sf-resp').checked=!!(s&&window.isRespStaff&&window.isRespStaff(s));
     document.getElementById('sf-phone').value=s?(window.phoneFmt?phoneFmt(s.phone):(s.phone||'')):'';
     document.getElementById('sf-active').checked=s?s.active!==false:true;
     document.getElementById('sf-delete').style.display=s?'':'none';
@@ -307,7 +308,7 @@ export function initAdmin(ctx){
     if(hint) hint.textContent=!form.fs&&!form.car?'하나 이상 골라주세요.':'';
     document.getElementById('sf-fsset').style.display=form.fs&&form.group!=='CS'?'':'none';   // 팀·팀장은 FS 팀만
     var hy=document.getElementById('sf-app-hyg'); if(hy&&hy.parentNode&&form.group==='CS') hy.parentNode.style.display='none';
-    document.getElementById('sf-lead-wrap').style.visibility=document.getElementById('sf-team').value!=='0'?'visible':'hidden';
+    document.getElementById('sf-lead-wrap').style.display=document.getElementById('sf-team').value!=='0'?'':'none';
     var pv=document.getElementById('sf-color-preview');
     if(pv&&form.color){ pv.style.background=form.color.bg; pv.style.borderColor=form.color.color; }
     var sum=document.getElementById('sf-sum');
@@ -336,11 +337,16 @@ export function initAdmin(ctx){
     var c=form.color||pickColor(editingStaffId);
     var data={
       name:name, title:document.getElementById('sf-jobtitle').value.trim(),
-      group:form.group, team:team, lead:team?document.getElementById('sf-lead').checked:false, phone:phone,
+      group:form.group, team:team, lead:team?document.getElementById('sf-lead').checked:false, respRole:form.group!=='CS'&&document.getElementById('sf-resp').checked, phone:phone,
       order:old?(old.order||maxOrder+1):maxOrder+1, active:active,
       color:c.color, bg:c.bg, border:c.border, apps:apps
     };
     try{
+      // 처음 '책임'을 저장할 때: 예전 책임 3명(이소영·김상준·견병록)에게도 책임 표시를 같이 저장 (안 그러면 빠짐)
+      var all=window.STAFF_ALL||[];
+      if(!all.some(function(x){ return x.respRole===true; })){
+        for(var ri=0;ri<all.length;ri++){ var x=all[ri]; if(x.id&&x.id!==editingStaffId&&x.active!==false&&['이소영','김상준','견병록'].indexOf(x.name)>=0) await saveStaff(x.id,{respRole:true}); }
+      }
       await saveStaff(editingStaffId,data);
       var msg='저장했어요.';
       // 번호를 바꿨으면 예전 번호의 로그인은 막음
