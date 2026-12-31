@@ -1124,7 +1124,7 @@ function teamLabel(){ return getTeam()==='cs'?'CS':'FS'; }
 function applyTeamUI(){
   var T=teamLabel();
   document.title=T+' 사업장 관리';
-  var lg=document.getElementById('home-logo-anim'); if(lg) lg.textContent='📋 '+T+' 사업장 관리';
+  var lg=document.getElementById('home-logo-text'); if(lg) lg.textContent=T+' 사업장 관리';
   var sb=document.getElementById('home-sub-anim'); if(sb) sb.textContent=T+' 사업장 현황 관리 시스템';
   var bl=document.getElementById('home-biz-lbl'); if(bl) bl.textContent=T+' 사업장 현황';
   [].forEach.call(document.querySelectorAll('.team-lbl'), function(e){ e.textContent=T; });
