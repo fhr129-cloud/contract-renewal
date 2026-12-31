@@ -450,7 +450,7 @@ function renderHistTab() {
       '<span class="hist-tab-label'+(isCurrent?' current':'')+(r.addType==='terminate'?' style="background:#FCEBEB;color:#A32D2D;"':'')+'">'+label+'</span>'+
       '<span class="hist-tab-info">'+(r.addType==='terminate'?
         '해지일: '+(r.endDate?fmtDate(r.endDate):'-')+(r.note?' · '+r.note:''):
-        (r.startDate?fmtDate(r.startDate):'-')+' ~ '+(r.endDate?fmtDate(r.endDate):'-')+' · '+priceHistLabel(r)+(r.note?' · '+r.note:'')
+        [(r.startDate?fmtDate(r.startDate):'-')+' ~ '+(r.endDate?fmtDate(r.endDate):'-'),priceHistLabel(r),r.note||''].filter(Boolean).join(' · ')
       )+'</span>'+
       '<div style="display:flex;gap:4px;flex-shrink:0;">'+
         '<button class="btn sm" onclick="editHistRow('+i+')"><i class="ti ti-edit"></i></button>'+
@@ -2120,9 +2120,9 @@ window.renderBizTab=function(){
     var t2=filtered.filter(function(c){ return c.team===2; }).sort(bizSort);
     var t3=filtered.filter(function(c){ return c.team===3; }).sort(bizSort);
     el.innerHTML='<div class="team-layout team-layout-3">'+
-      '<div><div class="team-header blue" onclick="toggleTeam(\'t1\')"><i class="ti ti-users"></i> 1팀 — '+teamLead(1)+' <span>'+t1.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t1.length?' open':'')+'" id="t1">'+t1.map(bizCard).join('')+'</div></div>'+
-     '<div><div class="team-header green" onclick="toggleTeam(\'t2\')"><i class="ti ti-users"></i> 2팀 — '+teamLead(2)+' <span>'+t2.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t2.length?' open':'')+'" id="t2">'+t2.map(bizCard).join('')+'</div></div>'+
-      '<div><div class="team-header amber" onclick="toggleTeam(\'t3\')"><i class="ti ti-users"></i> 3팀 — '+teamLead(3)+' <span>'+t3.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t3.length?' open':'')+'" id="t3">'+t3.map(bizCard).join('')+'</div></div>'+
+      '<div><div class="team-header blue" onclick="toggleTeam(\'t1\')"><i class="ti ti-users"></i> 1팀'+(teamLead(1)?' — '+teamLead(1):'')+' <span>'+t1.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t1.length?' open':'')+'" id="t1">'+t1.map(bizCard).join('')+'</div></div>'+
+     '<div><div class="team-header green" onclick="toggleTeam(\'t2\')"><i class="ti ti-users"></i> 2팀'+(teamLead(2)?' — '+teamLead(2):'')+' <span>'+t2.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t2.length?' open':'')+'" id="t2">'+t2.map(bizCard).join('')+'</div></div>'+
+      '<div><div class="team-header amber" onclick="toggleTeam(\'t3\')"><i class="ti ti-users"></i> 3팀'+(teamLead(3)?' — '+teamLead(3):'')+' <span>'+t3.length+'개소</span><i class="ti ti-chevron-down toggle-icon"></i></div><div class="team-body'+(q&&t3.length?' open':'')+'" id="t3">'+t3.map(bizCard).join('')+'</div></div>'+
       '</div>';
     if(q){
       setTimeout(function(){

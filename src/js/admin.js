@@ -228,7 +228,7 @@ export function initAdmin(ctx){
         (drag&&orderMode?'<span class="staff-grip" title="끌어서 순서 바꾸기"><i class="ti ti-grip-vertical"></i></span>':'')+
         '<span class="staff-swatch" style="background:'+esc(s.bg||'#f0f0ec')+';border-color:'+esc(s.border||'#ccc')+';color:'+esc(s.color||'#444')+'">'+esc(s.name.slice(0,1))+'</span>'+
         '<span class="staff-name">'+esc(fullName(s))+'</span>'+
-        '<span class="staff-meta">'+permBadges(s)+(hasApp(s,'fs')&&s.team?' · '+s.team+'팀'+(s.lead?' 팀장':''):'')+'</span>'+
+        '<span class="staff-meta">'+[permBadges(s),(hasApp(s,'fs')&&s.team?s.team+'팀'+(s.lead?' 팀장':''):'')].filter(Boolean).join(' · ')+'</span>'+
         (orderMode&&drag?'':'<button class="btn sm" onclick="openStaffModal(\''+s.id+'\')"><i class="ti ti-pencil"></i> 수정</button>')+'</div>';
     }
     var h='<div class="staff-order-bar'+(orderMode?' on':'')+'">'+(orderMode
@@ -281,7 +281,7 @@ export function initAdmin(ctx){
     document.getElementById('sf-jobtitle').value=s?s.title||'':'';
     document.getElementById('sf-team').value=s?String(s.team||0):'0';
     document.getElementById('sf-lead').checked=!!(s&&s.lead);
-    document.getElementById('sf-phone').value=s?(s.phone||''):'';
+    document.getElementById('sf-phone').value=s?(window.phoneFmt?phoneFmt(s.phone):(s.phone||'')):'';
     document.getElementById('sf-active').checked=s?s.active!==false:true;
     document.getElementById('sf-delete').style.display=s?'':'none';
     syncStaffAppUI();
@@ -308,7 +308,7 @@ export function initAdmin(ctx){
     var pv=document.getElementById('sf-color-preview');
     if(pv&&form.color){ pv.style.background=form.color.bg; pv.style.borderColor=form.color.color; }
     var sum=document.getElementById('sf-sum');
-    if(sum) sum.textContent=deptLabel(form.group)+' · '+[form.fs?(form.group==='CS'?'CS':'FS'):'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ');
+    if(sum) sum.textContent=[deptLabel(form.group),[form.fs?(form.group==='CS'?'CS':'FS'):'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
   };
   window.closeStaffModal=function(){ var ov=document.getElementById('staff-modal'); if(ov) ov.classList.remove('open'); };
   window.saveStaffForm=async function(){
