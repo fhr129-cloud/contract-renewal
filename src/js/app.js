@@ -1039,9 +1039,9 @@ function isAdmin(){ return window.currentUserRole==='admin'; }
 // '계약 수정' 권한 (팀장 등): 사업장 계약·히스토리 수정, 모든 일정 수정. 직원 관리·홈 설정·백업은 관리자만
 function hasEdit(){ var a=window.currentUserApps; return !!(a&&a.indexOf('edit')>=0); }
 // 상대 팀 화면을 보는 중이면 보기만 (관리자는 두 팀 다 고침)
-function viewOnly(){ return !isAdmin()&&!!window.myTeam&&getTeam()!==window.myTeam; }
+function viewOnly(){ return !isAdmin()&&!!window.myTeam&&window.myTeam!=='both'&&getTeam()!==window.myTeam; }
 window.viewOnly=viewOnly;
-function canSwitchTeam(){ return isAdmin()||(window.HOME_APPS||{}).cs===true; }
+function canSwitchTeam(){ return isAdmin()||window.myTeam==='both'||(window.HOME_APPS||{}).cs===true; }
 function paintTeamSw(){
   var on=canSwitchTeam(), t=getTeam(), other=viewOnly();
   document.querySelectorAll('.team-sw').forEach(function(sw){
@@ -1109,10 +1109,10 @@ watchAuth(function(user){
       // 팀: 'cs'면 CS 데이터, 'both'(두 팀 관리자)는 고른 팀, 나머지는 FS
       // 직원 관리에서 체크한 대로: FS만 → FS / CS만 → CS / 둘 다 → 홈에서 바꿔 보기
       // 자기 팀: 직원 관리 소속(운영팀 CS → cs, 나머지 → fs). 예전 데이터는 CS만 체크된 사람도 cs
-      var myTeam=info.dept==='cs'||(hasCs(info)&&!canFs(info))?'cs':'fs';
+      var myTeam=info.dept==='both'?'both':info.dept==='cs'||(hasCs(info)&&!canFs(info))?'cs':'fs';
       window.myTeam=myTeam;
       // 보는 팀: 마지막으로 고른 팀 (서로 보기가 꺼져 있으면 아래 applyHomeApps에서 자기 팀으로 되돌림)
-      var team=myTeam; try{ var lt=localStorage.getItem('fsTeam'); if(lt==='cs'||lt==='fs') team=lt; }catch(e){}
+      var team=myTeam==='both'?'fs':myTeam; try{ var lt=localStorage.getItem('fsTeam'); if(lt==='cs'||lt==='fs') team=lt; }catch(e){}
       setTeam(team); try{ localStorage.setItem('fsTeam',team); }catch(e){} window.currentDept=info.role==='admin'?'both':myTeam; applyTeamUI();
       // CS팀은 차량 예약·위생점검을 쓰지 않음
       window._canCar=hasAppAccess(info,'car'); window._canHyg=team!=='cs'&&(hasAppAccess(info,'hyg')||info.role==='admin');
@@ -1257,7 +1257,7 @@ function applyHomeApps(){
   if(window.renderHomeAppsAdmin) window.renderHomeAppsAdmin();
   paintCalTeamSw(); paintTeamSw();
   // 서로 보기가 꺼졌는데 상대 팀을 보고 있으면 자기 팀으로
-  if(homeAppsLoaded&&!canSwitchTeam()&&window.myTeam&&getTeam()!==window.myTeam) switchTeam(window.myTeam);
+  if(homeAppsLoaded&&!canSwitchTeam()&&window.myTeam&&window.myTeam!=='both'&&getTeam()!==window.myTeam) switchTeam(window.myTeam);
 }
 function listenHomeApps(){
   if(homeAppsUnsub) return;
@@ -1555,7 +1555,8 @@ function otherStaffOrder(){
   var wantCs=getTeam()!=='cs', out=[];
   (window.STAFF_ALL||[]).forEach(function(s){
     if(s.active===false) return;
-    var isCs=(s.group||'')==='CS';
+    if((s.group||'')==='운영본부') return hasCs(s)||hasAppAccess(s,'fs');   // 운영본부는 FS·CS 둘 다
+  var isCs=(s.group||'')==='CS';
     if(isCs!==wantCs||!(hasCs(s)||hasAppAccess(s,'fs'))||(!wantCs&&!hasAppAccess(s,'fs'))) return;
     out.push(s.title?s.name+' '+s.title:s.name);
   });
@@ -1567,6 +1568,7 @@ function otherStaffOrder(){
 var lastStaff=null;
 // 달력 줄·담당자 선택: FS 화면엔 FS 권한, CS 화면엔 CS 권한이 있는 직원
 window.STAFF_TEAM_FILTER=function(s){
+  if((s.group||'')==='운영본부') return hasCs(s)||hasAppAccess(s,'fs');   // 운영본부는 FS·CS 둘 다
   var isCs=(s.group||'')==='CS';   // 달력 줄은 소속으로: 운영팀(CS)은 CS 달력, 나머지는 FS 달력 (차량만 쓰는 사람 제외)
   var main=hasCs(s)||hasAppAccess(s,'fs');   // 사업장 관리 권한
   return main&&(getTeam()==='cs'?isCs:!isCs);

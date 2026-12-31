@@ -137,7 +137,7 @@ export function initAdmin(ctx){
   // ── 직원 관리 ──────────────────────────
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   // 소속 5개. 저장값(group)은 예전 데이터와 맞추려고 '운영'(=운영팀 FS), '지원'을 그대로 씀
-  var DEPTS=[ {v:'운영',label:'운영팀 (FS)',color:'#185FA5'}, {v:'CS',label:'운영팀 (CS)',color:'#0B6B5A'},
+  var DEPTS=[ {v:'운영본부',label:'운영본부 (FS·CS)',color:'#26215C'}, {v:'운영',label:'운영팀 (FS)',color:'#185FA5'}, {v:'CS',label:'운영팀 (CS)',color:'#0B6B5A'},
     {v:'지원',label:'지원팀',color:'#444444'}, {v:'관리',label:'관리팀',color:'#6B5B0B'}, {v:'영업',label:'영업팀',color:'#A32D2D'} ];
   window.STAFF_DEPTS=DEPTS;
   function deptOf(s){ return (s&&s.group)||'운영'; }
@@ -200,7 +200,8 @@ export function initAdmin(ctx){
   function permBadges(s){
     var p=digits(s.phone), b='';
     // 사업장 관리 권한: 소속 팀으로 표시 (운영팀(CS) → CS, 나머지 → FS)
-    if(hasApp(s,'fs')||hasCs(s)) b+=deptOf(s)==='CS'?'<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>':'<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
+    if((hasApp(s,'fs')||hasCs(s))&&deptOf(s)==='운영본부') b+='<span class="staff-pb" style="background:#EEEDFE;color:#3C3489">FS·CS</span>';
+    else if(hasApp(s,'fs')||hasCs(s)) b+=deptOf(s)==='CS'?'<span class="staff-pb" style="background:#E1F5EE;color:#0B6B5A">CS</span>':'<span class="staff-pb" style="background:#E6F1FB;color:#185FA5">FS</span>';
     if(hasEdit(s)) b+='<span class="staff-pb" style="background:#EEEDFE;color:#534AB7">계약수정</span>';
     var HA=window.HOME_APPS||{};   // 홈에서 숨긴 앱은 표시 안 함
     if(HA.car!==false&&hasApp(s,'car')) b+='<span class="staff-pb" style="background:#EAF3DE;color:#3B6D11">차량</span>';
@@ -312,7 +313,7 @@ export function initAdmin(ctx){
     var pv=document.getElementById('sf-color-preview');
     if(pv&&form.color){ pv.style.background=form.color.bg; pv.style.borderColor=form.color.color; }
     var sum=document.getElementById('sf-sum');
-    if(sum) sum.textContent=[deptLabel(form.group),[form.fs?(form.group==='CS'?'CS':'FS'):'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
+    if(sum) sum.textContent=[deptLabel(form.group),[form.fs?(form.group==='CS'?'CS':form.group==='운영본부'?'FS·CS':'FS'):'',form.edit?'계약수정':'',form.car&&(window.HOME_APPS||{}).car!==false?'차량':'',form.hyg&&(window.HOME_APPS||{}).hyg!==false?'위생점검':'',form.admin?'관리자':''].filter(Boolean).join(' + ')].filter(Boolean).join(' · ');
   };
   window.closeStaffModal=function(){ var ov=document.getElementById('staff-modal'); if(ov) ov.classList.remove('open'); };
   window.saveStaffForm=async function(){
@@ -357,7 +358,7 @@ export function initAdmin(ctx){
         if(roles[phone]){ await removeAllowedUser(phone); delete roles[phone]; msg='저장 + 퇴사 처리: 이제 로그인할 수 없어요.'; }
       } else {
         var role=wantAdmin?'admin':'staff';
-        var dept=form.group==='CS'?'cs':'fs';   // 자기 팀 = 소속
+        var dept=form.group==='CS'?'cs':form.group==='운영본부'?'both':'fs';   // 자기 팀 = 소속 (운영본부는 두 팀)
         var r=await ensureAllowedUser(phone,name,apps,role,dept); ALLOWED_DEPT[phone]=dept;
         roles[phone]=role;
         if(r==='created') msg='저장 + 로그인 번호 등록 완료. 본인이 앱에서 비밀번호를 만들면 돼요.';
