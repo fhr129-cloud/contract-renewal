@@ -4,13 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FS 사업장 관리</title>
-<link rel="icon" href="icon.svg">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#185FA5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="FS관리">
+<meta name="apple-mobile-web-app-title" content="사업장 관리">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
@@ -696,7 +697,7 @@ body{overflow-x:clip;}
   <div style="background:#fff;border-radius:16px;padding:32px 28px;width:360px;max-width:100%;box-shadow:0 4px 24px rgba(0,0,0,.08);">
     <div style="text-align:center;margin-bottom:24px;">
       <img src="./logo.jpg" style="width:150px;object-fit:contain;" onerror="this.style.display='none'">
-      <div style="font-size:13px;color:#888;margin-top:8px;">FS 사업장 관리 시스템</div>
+      <div style="font-size:13px;color:#888;margin-top:8px;">사업장 관리</div>
     </div>
     <div id="login-step-phone">
       <div style="margin-bottom:12px;">
@@ -719,6 +720,7 @@ body{overflow-x:clip;}
       <div style="text-align:center;margin-top:10px;"><span onclick="backToPhone()" style="font-size:12px;color:#888;cursor:pointer;">← 전화번호 다시 입력</span></div>
     </div>
     <div id="login-error" style="display:none;font-size:12px;color:#A32D2D;background:#FCEBEB;padding:8px 12px;border-radius:8px;margin-top:12px;"></div>
+    <div id="install-login-btn" onclick="doInstall()" style="display:none;justify-content:center;align-items:center;gap:6px;margin-top:16px;padding-top:14px;border-top:.5px solid #eee;font-size:13px;color:#185FA5;cursor:pointer;"><i class="ti ti-download"></i> 휴대폰·PC에 앱으로 설치</div>
   </div>
 </div>
 <div id="splash-screen" style="position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s ease;">
