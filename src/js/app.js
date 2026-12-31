@@ -17,8 +17,10 @@ var SUP_FROM=(new Date().getFullYear()-1)+'-01-01';   // 작년 1월 1일부터�
 function staffAll(){ return lastStaff&&lastStaff.length?lastStaff:DEFAULT_STAFF; }
 function staffById(id){ if(!id) return null; var l=staffAll(); for(var i=0;i<l.length;i++) if(l[i].id===id) return l[i]; return null; }
 function staffByName(n){ if(!n) return null; var l=staffAll(), hit=null; for(var i=0;i<l.length;i++){ if(fullName(l[i])===n) return l[i]; if(!hit&&l[i].name===n) hit=l[i]; } return hit; }
+var OLD_FIXED={'온정본사':'본사','온정CS':'CS'};
 function resolveSup(sp){
   var o=sp;
+  if(OLD_FIXED[sp.bizName]) o=Object.assign({},o,{bizName:OLD_FIXED[sp.bizName]});
   if(sp.bizId){ var c=null; for(var i=0;i<rawContracts.length;i++) if(rawContracts[i].id===sp.bizId){ c=rawContracts[i]; break; } if(c&&c.name!==sp.bizName) o=Object.assign({},o,{bizName:c.name}); }
   if(sp.staffIds&&sp.staffIds.length){
     var old=sp.staffNames||[], names=sp.staffIds.map(function(id,i){ var st=staffById(id); return st?fullName(st):(old[i]||''); }).filter(Boolean);
@@ -1982,7 +1984,7 @@ window.openTypeSelectWithStaff=function(date,staffName){
 function initSS(){ renderSSOptions(''); }
 function renderSSOptions(q){
   var dd=document.getElementById('ss-dropdown'); if(!dd) return;
-    var fixed=getTeam()==='cs'?['온정본사']:['온정본사','온정CS'];
+      var fixed=getTeam()==='cs'?['본사']:['본사','CS'];
   var fixedFiltered=fixed.filter(function(n){ return !q||n.toLowerCase().includes(q.toLowerCase()); });
   var f=ssOptions.filter(function(c){ return !q||c.name.toLowerCase().includes(q.toLowerCase()); });
   var fixedHtml=fixedFiltered.map(function(n){
